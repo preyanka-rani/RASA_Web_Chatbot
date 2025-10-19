@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot</title>
+    <style>
+        /* Hides only the text input field */
+        .rw-new-message {
+            display: none; /* Hides the input field */
+        }
+    </style>
+    <script>
+        // localStorage.clear();
+        
+        !(function () {
+            sessionStorage.clear();
+            let e = document.createElement("script"),
+                t = document.head || document.getElementsByTagName("head")[0];
+            (e.src = "https://cdn.jsdelivr.net/npm/rasa-webchat/lib/index.js"),
+                (e.async = !0),
+                (e.onload = () => {
+                    window.WebChat.default({
+                        initPayload: '/initial',
+                        customData: { language: "en" },
+                        socketUrl: "http://localhost:6005",
+                        socketPath: "/socket.io/",
+                        title: "Chat with us!",  // Chat widget title
+                        subtitle: "We're here to help",  // Chat widget subtitle
+                        showCloseButton: true,  // Show close button
+                        
+                        params: {
+                            storage: "session"
+                            
+                        }
+                    }, null);
+                }),
+                t.insertBefore(e, t.firstChild);
+        })();
+    </script>
+</head>
+<body>
+</body>
+</html>

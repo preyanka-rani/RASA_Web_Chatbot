@@ -1,0 +1,5 @@
+requests
+bs4
+tenacity
+mysql-connector-python
+python-dotenv

@@ -1,0 +1,314 @@
+version: '3.1.0'
+nlu:
+- intent: Home
+  examples: |
+    - Home
+- intent: see_more
+  examples: |
+    - see_more
+- intent: see_more_products_des
+  examples: |
+    - see_more_products_des
+- intent: see_more_buttons
+  examples: |
+    - see_more_buttons
+- intent: see_more_example
+  examples: |
+    - see_more_example
+- intent: Dhaka Office
+  examples: |
+    - Dhaka Office
+- intent: About Us
+  examples: |
+    - About Us
+- intent: Award
+  examples: |
+    - Award
+- intent: R&D
+  examples: |
+    - R&D
+- intent: Technology
+  examples: |
+    - Technology
+- intent: Clients
+  examples: |
+    - Clients
+- intent: Government Clients
+  examples: |
+    - Government Clients
+- intent: Bank & Financial Institute Clients
+  examples: |
+    - Bank & Financial Institute Clients
+- intent: Health Care Clients
+  examples: |
+    - Health Care Clients
+- intent: Others Clients
+  examples: |
+    - Others Clients
+- intent: Career
+  examples: |
+    - Career
+- intent: job_circular
+  examples: |
+    - job_circular
+- intent: internship
+  examples: |
+    - internship
+- intent: Subscribe Job Announcement
+  examples: |
+    - Subscribe Job Announcement
+- intent: Dhaka Office
+  examples: |
+    - Dhaka Office
+- intent: Contact Us
+  examples: |
+    - Contact Us
+- intent: Corporate Office, karwan Bazar
+  examples: |
+    - Corporate Office, karwan Bazar
+- intent: Mirpur-DOHS
+  examples: |
+    - Mirpur-DOHS
+- intent: Hi-Tech City, kaliakair,Gazipur
+  examples: |
+    - Hi-Tech City, kaliakair,Gazipur
+- intent: Ashkona, Dakshinkhan
+  examples: |
+    - Ashkona, Dakshinkhan
+- intent: Rajshahi Office
+  examples: |
+    - Rajshahi Office
+- intent: Anywhere in Bangladesh
+  examples: |
+    - Anywhere in Bangladesh
+- intent: Virtual
+  examples: |
+    - Virtual
+- intent: Products
+  examples: |
+    - Products
+- intent: CRM
+  examples: |
+    - CRM
+- intent: EBS
+  examples: |
+    - EBS
+- intent: insightdb
+  examples: |
+    - insightdb
+- intent: OSSP
+  examples: |
+    - OSSP
+- intent: Lead management
+  examples: |
+    - Lead management
+- intent: Contact management
+  examples: |
+    - Contact management
+- intent: Email management
+  examples: |
+    - Email management
+- intent: Reporting & analysis
+  examples: |
+    - Reporting & analysis
+- intent: Take Your Customer Relations To The Next Level
+  examples: |
+    - Take Your Customer Relations To The Next Level
+- intent: Document management
+  examples: |
+    - Document management
+- intent: Dashboard
+  examples: |
+    - Dashboard
+- intent: Customer relationship management
+  examples: |
+    - Customer relationship management
+- intent: Billing management
+  examples: |
+    - Billing management
+- intent: Customer relationship management (CRM)
+  examples: |
+    - Customer relationship management (CRM)
+- intent: Data analysis
+  examples: |
+    - Data analysis
+- intent: Inventory management
+  examples: |
+    - Inventory management
+- intent: Project management
+  examples: |
+    - Project management
+- intent: Reporting
+  examples: |
+    - Reporting
+- intent: Sales and marketing
+  examples: |
+    - Sales and marketing
+- intent: Support ticketing management
+  examples: |
+    - Support ticketing management
+- intent: Helping  decision
+  examples: |
+    - Helping  decision
+- intent: Microservice  application
+  examples: |
+    - Microservice  application
+- intent: Multi source dashboard
+  examples: |
+    - Multi source dashboard
+- intent: Object  minimize option
+  examples: |
+    - Object  minimize option
+- intent: Quick  implementation
+  examples: |
+    - Quick  implementation
+- intent: Single windows
+  examples: |
+    - Single windows
+- intent: Support  google sheet
+  examples: |
+    - Support  google sheet
+- intent: Support No  SQL database
+  examples: |
+    - Support No  SQL database
+- intent: Support windows  & android OS
+  examples: |
+    - Support windows  & android OS
+- intent: Visualize & monitor  performance
+  examples: |
+    - Visualize & monitor  performance
+- intent: Work on  multiple device
+  examples: |
+    - Work on  multiple device
+- intent: Zero  programming
+  examples: |
+    - Zero  programming
+- intent: Blockchin
+  examples: |
+    - Blockchin
+- intent: Insight (dashboard)
+  examples: |
+    - Insight (dashboard)
+- intent: Meeting management
+  examples: |
+    - Meeting management
+- intent: Notification
+  examples: |
+    - Notification
+- intent: Online payment
+  examples: |
+    - Online payment
+- intent: OSSPID
+  examples: |
+    - OSSPID
+- intent: Report engine
+  examples: |
+    - Report engine
+- intent: Secured document
+  examples: |
+    - Secured document
+- intent: Stakeholder integration
+  examples: |
+    - Stakeholder integration
+- intent: Training system
+  examples: |
+    - Training system
+- intent: Work Flow Engine
+  examples: |
+    - Work Flow Engine
+- intent: Solutions
+  examples: |
+    - Solutions
+- intent: API Integration
+  examples: |
+    - API Integration
+- intent: Business Process Reengineering
+  examples: |
+    - Business Process Reengineering
+- intent: Customer Service Management
+  examples: |
+    - Customer Service Management
+- intent: Service delivery Management
+  examples: |
+    - Service delivery Management
+- intent: Payment gateway Integration
+  examples: |
+    - Payment gateway Integration
+- intent: Web portal & website development
+  examples: |
+    - Web portal & website development
+- intent: Mobile App development
+  examples: |
+    - Mobile App development
+- intent: Digitization of organization
+  examples: |
+    - Digitization of organization
+- intent: Geographic information system (GIS) map
+  examples: |
+    - Geographic information system (GIS) map
+- intent: Office automation
+  examples: |
+    - Office automation
+- intent: Workflow automation system
+  examples: |
+    - Workflow automation system
+- intent: Customer support system
+  examples: |
+    - Customer support system
+- intent: Solution Customization
+  examples: |
+    - Solution Customization
+- intent: Technology Consulting and System Audits
+  examples: |
+    - Technology Consulting and System Audits
+- intent: Process Automation System
+  examples: |
+    - Process Automation System
+- intent: ETL & Data Warehouse
+  examples: |
+    - ETL & Data Warehouse
+- intent: Solution Types
+  examples: |
+    - Solution Types
+- intent: Bank Solutions
+  examples: |
+    - Bank Solutions
+- intent: Government Solutions
+  examples: |
+    - Government Solutions
+- intent: Telecom Solutions
+  examples: |
+    - Telecom Solutions
+- intent: Health Solutions
+  examples: |
+    - Health Solutions
+- intent: Education Solutions
+  examples: |
+    - Education Solutions
+- intent: Retails Solutions
+  examples: |
+    - Retails Solutions
+- intent: Others Solutions
+  examples: |
+    - Others Solutions
+- intent: Bank Products
+  examples: |
+    - Bank Products
+- intent: Government Products
+  examples: |
+    - Government Products
+- intent: Telecom Products
+  examples: |
+    - Telecom Products
+- intent: Health Products
+  examples: |
+    - Health Products
+- intent: Education Products
+  examples: |
+    - Education Products
+- intent: Retails Products
+  examples: |
+    - Retails Products
+- intent: Others Products
+  examples: |
+    - Others Products

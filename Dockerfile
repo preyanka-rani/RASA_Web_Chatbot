@@ -1,0 +1,33 @@
+FROM rasa/rasa:3.1.0
+# Set environment variable to not prompt for input during installation
+ENV PYTHONUNBUFFERED=1
+# Copy your custom actions to the container
+COPY ./actions /app/actions
+# Copy your Rasa model and project files to the container
+COPY  --chown=rasa:rasa ./models /app/models
+COPY --chown=rasa:rasa  ./data /app/data
+COPY --chown=rasa:rasa ./domain.yml /app/domain.yml
+COPY --chown=rasa:rasa ./config.yml /app/config.yml
+COPY --chown=rasa:rasa ./endpoints.yml /app/endpoints.yml
+COPY --chown=rasa:rasa ./credentials.yml /app/credentials.yml
+COPY ./ba.db /app/ba.db
+# Copy the entrypoint script and set ownership
+COPY ./entrypoint.sh /app/entrypoint.sh
+
+
+# Install dependencies as root (default)
+USER root
+RUN pip install --no-cache-dir requests bs4 tenacity mysql-connector-python python-dotenv
+# Make the entrypoint script executable
+RUN chmod +wrx /app/entrypoint.sh
+RUN chmod +wrx /app/models
+RUN chmod +wrx /app/data
+RUN chmod +wrx /app/domain.yml
+RUN chmod +wrx /app/config.yml
+RUN chmod +wrx /app/credentials.yml
+# Expose the Rasa server and actions server ports
+EXPOSE 5005
+EXPOSE 5055
+
+# Set the entrypoint
+ENTRYPOINT ["/app/entrypoint.sh"]
