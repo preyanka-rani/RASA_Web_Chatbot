@@ -70,14 +70,6 @@ stories:
   steps:
   - intent: Career
   - action: Career_response
-- story: job_circular_story
-  steps:
-  - intent: job_circular
-  - action: Circular_response
-- story: internship_story
-  steps:
-  - intent: internship
-  - action: Circular_response
 - story: Subscribe Job Announcement_story
   steps:
   - intent: Subscribe Job Announcement

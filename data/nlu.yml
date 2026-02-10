@@ -48,12 +48,6 @@ nlu:
 - intent: Career
   examples: |
     - Career
-- intent: job_circular
-  examples: |
-    - job_circular
-- intent: internship
-  examples: |
-    - internship
 - intent: Subscribe Job Announcement
   examples: |
     - Subscribe Job Announcement

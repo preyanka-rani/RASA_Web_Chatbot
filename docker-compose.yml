@@ -1,33 +1,42 @@
 version: '3.8'
 
 services:
-  rasa:
+  # rasa:
+  #   build:
+  #     context: .  # Uses the current directory for the Docker build
+  #     dockerfile: Dockerfile  # Specify the Dockerfile name
+  #   ports:
+  #     - "6005:5005"  # Expose Rasa server port
+  #   volumes:
+  #     - ./models:/app/models  # Mounts the models folder for persistence
+  #     - ./data:/app/data  # Mounts the data folder
+  #     - ./domain.yml:/app/domain.yml  # Mounts the domain file
+  #     - ./config.yml:/app/config.yml  # Mounts the config file
+  #     - ./endpoints.yml:/app/endpoints.yml  # Mounts the endpoints file
+  #     - ./credentials.yml:/app/credentials.yml  # Mounts the credentials file
+  #   depends_on:
+  #     - action_server
+  #   environment:
+  #     - DATABASE_HOST=host.docker.internal  # Use the service name as the host
+  #     - DATABASE_PORT=3306  # Default MySQL port
+  #     - DATABASE_USER=Priyanka
+  #     - DATABASE_PASSWORD=psp-3135
+  #     - DATABASE_NAME=ba_chatbot_rasa
+  action_server:
     build:
       context: .  # Uses the current directory for the Docker build
       dockerfile: Dockerfile  # Specify the Dockerfile name
-    ports:
-      - "6005:5005"  # Expose Rasa server port
     volumes:
+      - ./actions:/app/actions  # Mounts the custom actions directory
       - ./models:/app/models  # Mounts the models folder for persistence
       - ./data:/app/data  # Mounts the data folder
       - ./domain.yml:/app/domain.yml  # Mounts the domain file
       - ./config.yml:/app/config.yml  # Mounts the config file
       - ./endpoints.yml:/app/endpoints.yml  # Mounts the endpoints file
       - ./credentials.yml:/app/credentials.yml  # Mounts the credentials file
-    depends_on:
-      - action_server
-    environment:
-      - DATABASE_HOST=host.docker.internal  # Use the service name as the host
-      - DATABASE_PORT=3306  # Default MySQL port
-      - DATABASE_USER=Priyanka
-      - DATABASE_PASSWORD=psp-3135
-      - DATABASE_NAME=ba_chatbot_rasa
-  action_server:
-    image: rasa/rasa:3.1.0  # Use the Rasa SDK image for the actions server
-    volumes:
-      - ./actions:/app/actions  # Mounts the custom actions directory
     ports:
       - "5056:5055"  # Expose actions server port
+      - "6005:5005"  # Expose Rasa server port for webchat
     environment:
       - DATABASE_HOST=host.docker.internal  # Use the service name as the host
       - DATABASE_PORT=3306  # Default MySQL port
