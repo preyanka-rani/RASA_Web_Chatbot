@@ -57,7 +57,8 @@ def get_db_connection():
         print("Table 'chatbot_session_info' created or already exists.")
         return connection
     except mysql.connector.Error as err:
-        raise Exception(f"Error connecting to the database: {err}")
+        print(f"Warning: Could not connect to database: {err}")
+        return None
 
 
 DB_CONFIG = 'ba.db'
@@ -160,7 +161,7 @@ class FetchResponseFromDB(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     # Create a cursor object
                     cursor = conn.cursor()
 
@@ -311,7 +312,7 @@ class FetchCareerResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     # Create a cursor object
                     cursor = conn.cursor()
 
@@ -459,7 +460,7 @@ class FetchCircularResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
                     # Create a cursor object
                     cursor = conn.cursor()
@@ -541,7 +542,7 @@ class FetchContactUsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
  
 
                     # Create a cursor object
@@ -628,7 +629,7 @@ class FetchContactUsDhakaOfficeResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -723,7 +724,7 @@ class FetchContactDetailsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -833,7 +834,7 @@ class FetchAboutsUsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     # Create a cursor object
                     cursor = conn.cursor()
 
@@ -940,7 +941,7 @@ class FetchAboutsUsDetailsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
                     # Create a cursor object
                     cursor = conn.cursor()
@@ -1030,7 +1031,7 @@ class FetchClientsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
                     # Create a cursor object
                     cursor = conn.cursor()
@@ -1147,7 +1148,7 @@ class FetchClientsDetailsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -1234,7 +1235,7 @@ class FetchProductsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -1334,7 +1335,7 @@ class FetchProductsDetailsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -1434,7 +1435,7 @@ class FetchSolutionsTypeResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -1536,7 +1537,7 @@ class FetchSolutionsTypeDetailsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -1642,7 +1643,7 @@ class FetchSolutionsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
 
 
                     # Create a cursor object
@@ -1804,7 +1805,7 @@ class FetchSolutionsDetailsResponse(Action):
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
 
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     # Create a cursor object
                     cursor = conn.cursor()
 
