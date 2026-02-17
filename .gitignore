@@ -1,10 +1,11 @@
 
 # Ignore all __pycache__ directories
 __pycache__/
-models/
+
 # Ignore the .rasa directory
 .rasa/
 .env
 
 # Ignore __pycache__ in the actions directory
 actions/__pycache__/*.pyc
+models

@@ -14,7 +14,6 @@ from bs4 import BeautifulSoup
 import mysql.connector
 from mysql.connector import Error
 from dotenv import load_dotenv
-import logging
 # import schedule
 import time
 import requests
@@ -160,7 +159,6 @@ class FetchResponseFromDB(Action):
                 conn = get_db_connection()
 
                 if conn.is_connected():
-                    logging.info("Successfully connected to the database")
                     # Create a cursor object
                     cursor = conn.cursor()
 
@@ -1855,6 +1853,3 @@ class ShowRemainingText(Action):
 
         # Clear the slot after displaying
         return [SlotSet("response_text_remaining", None)]
-
-  
-  

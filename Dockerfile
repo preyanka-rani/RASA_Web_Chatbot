@@ -18,9 +18,8 @@ COPY ./entrypoint.sh /app/entrypoint.sh
 # Install dependencies as root (default)
 USER root
 RUN pip install --no-cache-dir requests bs4 tenacity mysql-connector-python python-dotenv
-# Make the entrypoint script executable and fix line endings
+# Make the entrypoint script executable
 RUN chmod +wrx /app/entrypoint.sh
-RUN sed -i 's/\r$//' /app/entrypoint.sh
 RUN chmod +wrx /app/models
 RUN chmod +wrx /app/data
 RUN chmod +wrx /app/domain.yml

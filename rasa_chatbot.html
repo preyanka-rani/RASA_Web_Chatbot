@@ -1,9 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chatbot</title>
     <style>
         /* Hides only the text input field */
         .rw-new-message {
@@ -23,7 +20,7 @@
                     window.WebChat.default({
                         initPayload: '/initial',
                         customData: { language: "en" },
-                        socketUrl: "http://localhost:6005",
+                        socketUrl: "https://kb-ml.oss.net.bd",
                         socketPath: "/socket.io/",
                         title: "Chat with us!",  // Chat widget title
                         subtitle: "We're here to help",  // Chat widget subtitle
