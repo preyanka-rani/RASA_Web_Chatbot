@@ -154,6 +154,8 @@ class FetchResponseFromDB(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -178,7 +180,7 @@ class FetchResponseFromDB(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -304,6 +306,7 @@ class FetchCareerResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -329,7 +332,7 @@ class FetchCareerResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -451,6 +454,7 @@ class FetchCircularResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -478,7 +482,7 @@ class FetchCircularResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -532,6 +536,7 @@ class FetchContactUsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -560,7 +565,7 @@ class FetchContactUsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -618,6 +623,7 @@ class FetchContactUsDhakaOfficeResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -646,7 +652,7 @@ class FetchContactUsDhakaOfficeResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -712,6 +718,7 @@ class FetchContactDetailsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -740,7 +747,7 @@ class FetchContactDetailsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -821,6 +828,7 @@ class FetchAboutsUsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -847,7 +855,7 @@ class FetchAboutsUsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -927,6 +935,7 @@ class FetchAboutsUsDetailsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -954,7 +963,7 @@ class FetchAboutsUsDetailsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1016,6 +1025,7 @@ class FetchClientsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1043,7 +1053,7 @@ class FetchClientsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1132,6 +1142,7 @@ class FetchClientsDetailsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1160,7 +1171,7 @@ class FetchClientsDetailsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1218,6 +1229,7 @@ class FetchProductsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1246,7 +1258,7 @@ class FetchProductsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1317,6 +1329,7 @@ class FetchProductsDetailsResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1345,7 +1358,7 @@ class FetchProductsDetailsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1416,6 +1429,7 @@ class FetchSolutionsTypeResponse(Action):
             # """
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1444,7 +1458,7 @@ class FetchSolutionsTypeResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1517,6 +1531,7 @@ class FetchSolutionsTypeDetailsResponse(Action):
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
 
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1545,7 +1560,7 @@ class FetchSolutionsTypeDetailsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1622,6 +1637,7 @@ class FetchSolutionsResponse(Action):
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
             # connection.commit()
 
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1650,7 +1666,7 @@ class FetchSolutionsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
@@ -1783,6 +1799,7 @@ class FetchSolutionsDetailsResponse(Action):
             # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text_short))
             # connection.commit()
 
+            conn = None  # Initialize connection to None
             try:
                 # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
@@ -1809,7 +1826,7 @@ class FetchSolutionsDetailsResponse(Action):
 
             finally:
                 # Close the cursor and connection
-                if conn.is_connected():
+                if conn and conn.is_connected():
                     cursor.close()
                     conn.close()
 
