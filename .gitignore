@@ -9,3 +9,5 @@ __pycache__/
 # Ignore __pycache__ in the actions directory
 actions/__pycache__/*.pyc
 models
+
+API_URLS_LIST.md
