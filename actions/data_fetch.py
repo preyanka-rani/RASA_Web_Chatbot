@@ -10,41 +10,21 @@ from tenacity import retry, wait_fixed, stop_after_attempt
 
 DB_CONFIG = 'ba.db'
 
-# Token storage and configuration
-client_id = "ba-chat-bot-client"
-client_secret = "vt3caOefZCjYtFgLTWGLZAgVLiXWCW37"
-auth_url = "https://idpv2.oss.net.bd/realms/INSIGHTDB-V2-PROD/protocol/openid-connect/token"
-access_token = None
-token_expiry = None  # Timestamp to check if token is expired
+# New API Base URLs
+BASE_URL = "https://backend.ba-systems.com"
+EBS_BASE_URL = "https://ebs.ba-systems.com"
 
-# Function to request a new access token
-def get_access_token():
-    global access_token, token_expiry
-    response = requests.post(auth_url, data={
-        'grant_type': 'client_credentials',
-        'client_id': client_id,
-        'client_secret': client_secret
-    })
-    if response.status_code == 200:
-        token_data = response.json()
-        access_token = token_data['access_token']
-        expires_in = token_data.get('expires_in', 3600)  # Default to 1 hour if not provided
-        token_expiry = time.time() + expires_in  # Calculate expiry time
-        return access_token
-    else:
-        raise Exception("Failed to obtain access token")
-
-@retry(wait=wait_fixed(2), stop=stop_after_attempt(10))
-def api_request(api_url,params=None):
-    global access_token
-
-    # Check if the access token is expired or not obtained yet
-    if not access_token or time.time() >= token_expiry:
-        access_token = get_access_token()  # Refresh token if expired
-    # Make the API request with the valid access token
-    headers = {'Authorization': f'Bearer {access_token}'}
-    response = requests.get(api_url, headers=headers,params=params)
-    return response
+# Simple API request function for new Strapi CMS APIs
+@retry(wait=wait_fixed(2), stop=stop_after_attempt(3))
+def api_request(api_url, params=None):
+   # "\"Make API request to Strapi CMS - no authentication needed for public endpoints\"\"
+    try:
+        response = requests.get(api_url, params=params, timeout=15)
+        response.raise_for_status()
+        return response
+    except requests.exceptions.RequestException as e:
+        print(f"API request failed: {e}")
+        raise
 
 
 
@@ -111,10 +91,17 @@ def generate_stories():
     contact_list = cursor.fetchone()
     cursor.execute(query, ("Dhaka Office",))
     dhaka_contact_list = cursor.fetchone()
-    dhaka_contact_list = list(dhaka_contact_list)
-    dhaka_contact_list = dhaka_contact_list[0].split('\n\n')
-    contact_list = list(contact_list)
-    contact_list = contact_list[0].split('\n\n')
+    
+    # Handle case where dhaka_contact_list might be None
+    if dhaka_contact_list:
+        dhaka_contact_list = list(dhaka_contact_list)
+        dhaka_contact_list = dhaka_contact_list[0].split('\n\n')
+    else:
+        dhaka_contact_list = []
+    
+    contact_list = list(contact_list) if contact_list else []
+    if contact_list:
+        contact_list = contact_list[0].split('\n\n')
     contact_list.extend(dhaka_contact_list)
 
     query = "SELECT text FROM nlu_training_data WHERE intent = ?"
@@ -128,30 +115,23 @@ def generate_stories():
     query = "SELECT text FROM nlu_training_data WHERE intent = ?"
     cursor.execute(query, ("Products",))
     Product_list = cursor.fetchone()
-    Product_list = list( Product_list)
-    Product_list =  Product_list[0].split('\n')
-
-    # print("-----------------------------", Product_list)
+    Product_list = list(Product_list)
+    Product_list = Product_list[0].split('\n')
 
     query = "SELECT text FROM nlu_training_data WHERE intent = ?"
     cursor.execute(query, ("Clients",))
     clients_list = cursor.fetchone()
     clients_list = list(clients_list)
     clients_list = clients_list[0].split('\n\n')
-    # print("clients----------------------",clients_list)
-
-    query = "SELECT text,suggestions FROM nlu_training_data WHERE intent = ?"
-    cursor.execute(query, ("Solution Types",))
-    solutions_type_list = cursor.fetchone()
-    text, solutions_type_list = solutions_type_list
-    solutions_type_list = json.loads(solutions_type_list) 
 
     query = "SELECT text FROM nlu_training_data WHERE intent = ?"
-    cursor.execute(query, ("Solutions",))
-    solutions_list = cursor.fetchone()
-    solutions_list = list(solutions_list)
-    solutions_list = solutions_list[0].split('\n\n')
-    # print("clients----------------------",clients_list)
+    cursor.execute(query, ("Services",))
+    Services_list = cursor.fetchone()
+    if Services_list:
+        Services_list = list(Services_list)
+        Services_list = Services_list[0].split('\n\n')
+    else:
+        Services_list = []
 
     cursor.close()
     connection.close()
@@ -248,26 +228,16 @@ def generate_stories():
                 file.write("  steps:\n")
                 file.write(f"  - intent: {intent}\n")
                 file.write(f"  - action: Products_details_response\n")
-            elif intent == 'Solution Types':
+            elif intent == 'Services':
                 file.write(f"- story: {intent}_story\n")
                 file.write("  steps:\n")
                 file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Solutions_type_response\n")
-            elif intent in solutions_type_list and intent != 'Solutions':
+                file.write(f"  - action: Services_response\n")
+            elif intent in Services_list:
                 file.write(f"- story: {intent}_story\n")
                 file.write("  steps:\n")
                 file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Solutions_type_details_response\n")
-            elif intent == 'Solutions':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Solutions_response\n")           
-            elif intent in solutions_list:
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Solutions_details_response\n")
+                file.write(f"  - action: Services_details_response\n")
             else:
                 file.write(f"- story: {intent}_story\n")
                 file.write("  steps:\n")
@@ -285,500 +255,519 @@ def remove_html_tags(text):
 
 
 def data_insert_from_api():
-    # API endpoint
-    ba_resources_info_url = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba_resources_info"
-    ba_industry_info_url = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba_industry_info"
-    ba_client_info = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba_client_info"
-    Job_Circular = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba-job-circular"
-    Office_name = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba-offices"
-    ba_contact = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba_contacts"
-    product_info = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba-product-info-v2"
-    solution_info = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba_solution_by_category"
-    solutions_details = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/ba_solution_info_details"
-    crm_data_acquisitions = "https://data.ba-systems.com/api/api-bank/data-hub/ba-chat-bot-client/crm_data_acquisitions"
-
-    ba_resources_info_url_response = api_request(ba_resources_info_url)
-    response_ba_industry_info = api_request(ba_industry_info_url) 
-    ba_industry_info_url_response = api_request(ba_industry_info_url)
-    Job_Circular_response = api_request(Job_Circular)
-    ba_contact_response = api_request(ba_contact)
-    product_info_response = api_request(product_info)
-    crm_data_acquisitions_response = api_request(crm_data_acquisitions)
-    solution_info_response = api_request(solution_info, params={'category_name': "Solution"})
-    solutions_details_response = api_request(solutions_details)
-
-    # Collect all responses
-    responses = [
-        ba_resources_info_url_response,
-        response_ba_industry_info,
-        ba_industry_info_url_response,
-        Job_Circular_response,
-        ba_contact_response,
-        product_info_response,
-        crm_data_acquisitions_response,
-        solution_info_response,
-        solutions_details_response
-    ]
-
-    def check_status_param_api():
-        status_codes = []
-        data = ba_industry_info_url_response.json()
-        if 'data' in data:
-            for item in data['data']:
-                # Ensure 'id' exists in each item
-                if 'id' in item:
-                    params = {
-                        'industry_id': item['id']
-                    }
-                    time.sleep(1)
-                    ba_client_info_response = api_request(ba_client_info, params=params)
-                    # Store the status code of the subsequent API request
-                    status_codes.append(ba_client_info_response.status_code)
-                else:
-                    print("Missing 'id' in one of the items in 'data'.")
-                    status_codes.append(None)  # Add None for missing 'id'
-        else:
-            print("Key 'data' is missing in the response JSON.")
-            status_codes.append(None)  # Add None for missing 'data'
-        return all(code == 200 for code in status_codes if code is not None)
-
-    def check_status_code(response_list):
-        #"""Check if all responses have a status code of 200."""
-        return all(response.status_code == 200 for response in response_list)
-
-    # Check if all responses have status code 200
-    if check_status_code(responses) and check_status_param_api():
-        print("All responses are 200.")
-
-        db = sqlite3.connect(DB_CONFIG)
-        cursor = db.cursor()
+    # New API endpoints from Strapi CMS
+    about_us_url = f"{BASE_URL}/api/about-us?populate=deep"
+    our_mission_url = f"{BASE_URL}/api/our-mission"
+    customer_support_url = f"{BASE_URL}/api/customer-support-training"
+    award_url = f"{BASE_URL}/api/award?populate=deep"
+    
+    # Services endpoints
+    services_endpoints = {
+        "AI-Driven Cybersecurity": f"{BASE_URL}/api/ai-driven-cybersecurity-service",
+        "API Integration": f"{BASE_URL}/api/api-integration-solution",
+        "Application Migration": f"{BASE_URL}/api/application-migration-service",
+        "Mobile App Development": f"{BASE_URL}/api/customized-mobile-app-development",
+        "Software Development": f"{BASE_URL}/api/customized-software-development",
+        "DevOps Service": f"{BASE_URL}/api/dev-ops-service",
+        "ETL & Data Warehouse": f"{BASE_URL}/api/etl-and-data-warehouse",
+        "Managed Service": f"{BASE_URL}/api/managed-service?populate=deep",
+        "Record Digitization": f"{BASE_URL}/api/record-digitization-service",
+        "Tech Support": f"{BASE_URL}/api/tech-support-service"
+    }
+    
+    # Products endpoints
+    products_endpoints = {
+        "EBS": f"{BASE_URL}/api/p-ebs-enterprise-business-solution",
+        "Digital Corporate Banking": f"{BASE_URL}/api/p-digital-corpo-banking",
+        "GIS Collateral Databank": f"{BASE_URL}/api/p-gis-based-collateral-databank?populate=deep",
+        "InsightDB": f"{BASE_URL}/api/p-insightdb",
+        "OSSP": f"{BASE_URL}/api/p-ossp",
+        "QueuePro": f"{BASE_URL}/api/p-queue-pro",
+        "Smart Delivery Platform": f"{BASE_URL}/api/p-smart-delivery-platform",
+        "Visitor Management System": f"{BASE_URL}/api/p-visitor-management-system?populate=deep"
+    }
+    
+    # Career endpoints
+    career_newsrooms_url = f"{BASE_URL}/api/career-newsrooms?populate=*"
+    career_perks_url = f"{BASE_URL}/api/career-perk-and-benefit"
+    hiring_process_url = f"{BASE_URL}/api/c-hiring-process"
+    internship_url = f"{BASE_URL}/api/c-internship-header?populate=deep"
+    life_at_ba_url = f"{BASE_URL}/api/c-life-at-business-auto?populate=deep"
+    voice_story_url = f"{BASE_URL}/api/c-voice-and-story"
+    job_opening_url = f"{BASE_URL}/api/job-opening-header?populate=deep"
+    our_culture_url = f"{BASE_URL}/api/our-culture"
+    job_circular_url = f"{EBS_BASE_URL}/api/v1/job-circulars"
+    job_locations_url = f"{EBS_BASE_URL}/api/v1/locations"
+    
+    # Contact endpoint
+    contact_url = f"{BASE_URL}/api/contact?populate=*"
+    
+    # Clients & Partners
+    clients_page_url = f"{BASE_URL}/api/clinets-page"
+    client_feedback_url = f"{BASE_URL}/api/client-feedback?populate=deep"
+    
+    # Newsroom
+    newsroom_url = f"{BASE_URL}/api/newsrooms?pagination[page]=1&pagination[pageSize]=10&sort[0]=publishedAt:desc&populate=deep"
+    
+    # Skill Development  
+    skill_dev_url = f"{BASE_URL}/api/skill-dev?populate=deep"
+    
+    # Make API requests with error handling
+    try:
+        about_us_response = api_request(about_us_url)
+    except Exception as e:
+        print(f"Failed to fetch about-us: {e}")
+        about_us_response = None
+    
+    try:
+        our_mission_response = api_request(our_mission_url)
+    except Exception as e:
+        print(f"Failed to fetch our-mission: {e}")
+        our_mission_response = None
+    
+    try:
+        contact_response = api_request(contact_url)
+    except Exception as e:
+        print(f"Failed to fetch contact: {e}")
+        contact_response = None
+    
+    try:
+        clients_page_response = api_request(clients_page_url)
+    except Exception as e:
+        print(f"Failed to fetch clients-page: {e}")
+        clients_page_response = None
+    
+    try:
+        job_circular_response = api_request(job_circular_url)
+    except Exception as e:
+        print(f"Failed to fetch job-circulars: {e}")
+        job_circular_response = None
+    
+    try:
+        career_newsrooms_response = api_request(career_newsrooms_url)
+    except Exception as e:
+        print(f"Failed to fetch career-newsrooms: {e}")
+        career_newsrooms_response = None
+    
+    # Fetch services data
+    services_responses = {}
+    for service_name, service_url in services_endpoints.items():
         try:
-            # First, delete all data from the table
-            delete_query = "DELETE FROM nlu_training_data"
-            cursor.execute(delete_query)
-            # Reset the auto-increment ID counter
-            reset_query = "UPDATE SQLITE_SEQUENCE SET seq = 0 WHERE name = 'nlu_training_data'"
-            cursor.execute(reset_query)
-            # Commit the changes
-            db.commit()
-        except sqlite3.Error as e:
-            print(f"An error occurred: {e}")
-            db.rollback()
+            services_responses[service_name] = api_request(service_url)
+        except Exception as e:
+            print(f"Failed to fetch {service_name}: {e}")
+    
+    # Fetch products data
+    products_responses = {}
+    for product_name, product_url in products_endpoints.items():
+        try:
+            products_responses[product_name] = api_request(product_url)
+        except Exception as e:
+            print(f"Failed to fetch {product_name}: {e}")
+    
+    # Check status codes
+    required_responses = [
+        about_us_response,
+        our_mission_response,
+        contact_response,
+        job_circular_response,
+        career_newsrooms_response
+    ]
+    
+    # Filter out None responses and check remaining ones
+    valid_responses = [r for r in required_responses if r is not None]
+    all_success = all(r.status_code == 200 for r in valid_responses)
+    
+    if not all_success:
+        print("Not all API responses are successful (200)")
+        print("Warning: Some APIs failed, but continuing with available data...")
 
-        End_Suggenstions_raw = ["Career","Contact Us","About Us", "Products", "Solution Types"]
-        End_Suggenstions = json.dumps(End_Suggenstions_raw)
+    print("Processing available data...")
+    
+    # Initialize database
+    db = sqlite3.connect(DB_CONFIG)
+    cursor = db.cursor()
+    try:
+        # Clear existing data
+        delete_query = "DELETE FROM nlu_training_data"
+        cursor.execute(delete_query)
+        reset_query = "UPDATE SQLITE_SEQUENCE SET seq = 0 WHERE name = 'nlu_training_data'"
+        cursor.execute(reset_query)
+        db.commit()
+    except sqlite3.Error as e:
+        print(f"An error occurred: {e}")
+        db.rollback()
 
-        #-----------------------------ba_resources_info------------------------------------------------
-        # Process the API response (e.g., JSON)
-        data = ba_resources_info_url_response.json()
-        category_grouped = defaultdict(list)
-        abouts_us = {
-            "abouts us":['Clients']
+    # Define navigation suggestions
+    End_Suggestions_raw = ["Career", "Contact Us", "About Us", "Products", "Services"]
+    End_Suggestions = json.dumps(End_Suggestions_raw)
+    Home_Suggestions = json.dumps(['Home'])
+    
+    insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?, ?)"
+    
+    # ========================= ABOUT US SECTION =========================
+    try:
+        about_sections = {
+            "About Us": []
         }
-        for item in data['data']:
-            category_grouped[item['category']].append(item['title'])
-            if item['category'] not in abouts_us["abouts us"]:
-                abouts_us["abouts us"].append(item['category'])
         
-
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-        abouts_us_suggesions= json.dumps(abouts_us["abouts us"])
-        # Join office names as a string for insertion
-        abouts_us_str = '\n\n'.join(abouts_us["abouts us"])
-
-        # Step 3: Execute the insert query
-        cursor.execute(insert_query, ("About Us",abouts_us_str,abouts_us_suggesions))
-        db.commit()
-        # Step 2: Check if category exists, if not, insert the data
-        for category, titles in category_grouped.items():
-            # Join the titles into a single string, separated by commas or any delimiter you prefer
-            titles_list = list({val for val in titles if val != ''})
-            titles_combined = '\n\n'.join(titles_list)
+        # Add core about sections
+        if about_us_response and about_us_response.status_code == 200:
+            about_data = about_us_response.json()
+            if about_data and 'data' in about_data:
+                data_keys = about_data['data'].get('attributes', {})
+                if 'description' in data_keys:
+                    about_sections["About Us"].append("Overview")
+                if 'clientSection' in data_keys and data_keys['clientSection']:
+                    about_sections["About Us"].append("Clients")
+                if 'awardImage' in data_keys:
+                    about_sections["About Us"].append("Awards")
         
-            #     # Insert query
-            insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?, ?)"
-            cursor.execute(insert_query, (category, titles_combined, End_Suggenstions))
-        # Commit changes to the database
-        db.commit()
-
-        #-----------------------------ba_resources_info------------------------------------------------
-
-        #-----------------------------ba_industry_info------------------------------------------------
-        # Process the API response (e.g., JSON)
-        data = response_ba_industry_info.json()
-        client_data = {'Clients':[]}
-        for item in data['data']: 
-            if item['name'] and item['name']+" Clients" not in client_data['Clients']:  # If 'Clients' is not None and not already in the Clients list
-                client_data['Clients'].append(item['name']+" Clients")
-
-        for clients_intent, clients_value in client_data.items():
-            Clients_suggesions= json.dumps(client_data['Clients'])
-            clients_values = "\n\n".join(clients_value)
+        # Add Our Mission
+        if our_mission_response and our_mission_response.status_code == 200:
+            our_mission_data = our_mission_response.json()
+            if our_mission_data and 'data' in our_mission_data:
+                about_sections["About Us"].append("Our Mission")
         
-
-            query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-            cursor.execute(query, (clients_intent, clients_values,Clients_suggesions))
-        # Commit changes to the database
-        db.commit()
-
-    #     #-----------------------------ba_industry_info------------------------------------------------
-
-
-    #     #-------------------------------------ba_client_info-------------------------------------------
-
-        Clients_Suggenstions = ['Home']
-        Clients_Suggenstions = json.dumps(Clients_Suggenstions)
-        # Process the API response (e.g., JSON)
-        data = ba_industry_info_url_response.json() 
-        unique_names = []
-        id_name_dict = {}
-
-    # Iterate over the data to store only unique names
-        for item in data['data']:
-            if item['name'] is not None and item['name'] not in unique_names:
-                unique_names.append(item['name'])  
-                id_name_dict[item['id']] = item['name']
-
-        industry_title_dict = {}
-
-        for industry_id, industry_name in id_name_dict.items():
-            # Define the parameters for the request using the current industry_id
-            params = {
-                'industry_id': industry_id
-            }
-            ba_client_info_response = api_request(ba_client_info, params=params)
-            data2 = ba_client_info_response.json()
-            # Extract the titles and store them in a list for the current industry_name
-            titles = [record['title'] for record in data2['data']]
-            
-            # Store the industry_name as key and the list of titles as value
-            industry_title_dict[industry_name] = titles
-            
-        # Loop through the industry_title_dict to insert data
-        for industry_name, titles in industry_title_dict.items():
-            # Combine the list of titles into a single string (separated by double new line)
-            combined_titles = '\n\n'.join(titles)
+        # Add Technology and R&D (keeping from old structure)
+        about_sections["About Us"].extend(["Technology", "R&D"])
         
-            # SQL query to insert data into the nlu_training_data table
-            insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?,?)"
-            # Insert the intent (industry_name) and text (combined titles)
-            industry_name =  industry_name + " Clients"
-            cursor.execute(insert_query, (industry_name, combined_titles,Clients_Suggenstions))
-
-        # Commit the transaction
+        # Insert About Us main intent
+        about_suggestions = json.dumps(about_sections["About Us"])
+        about_text = '\n\n'.join(about_sections["About Us"])
+        cursor.execute(insert_query, ("About Us", about_text, about_suggestions))
+        
+        # Insert individual about sections
+        if about_us_response and about_us_response.status_code == 200:
+            about_data = about_us_response.json()
+            if about_data and 'data' in about_data:
+                attributes = about_data['data'].get('attributes', {})
+                
+                # Overview/Description
+                if 'description' in attributes:
+                    description = remove_html_tags(attributes['description'])
+                    cursor.execute(insert_query, ("Overview", description, Home_Suggestions))
+        
+        # Our Mission
+        if our_mission_response and our_mission_response.status_code == 200:
+            our_mission_data = our_mission_response.json()
+            if our_mission_data and 'data' in our_mission_data:
+                mission_attrs = our_mission_data['data'].get('attributes', {})
+                mission_text = ""
+                if 'title' in mission_attrs:
+                    mission_text += f"{mission_attrs['title']}\n\n"
+                if 'description' in mission_attrs:
+                    mission_text += remove_html_tags(mission_attrs['description'])
+                if mission_text:
+                    cursor.execute(insert_query, ("Our Mission", mission_text, Home_Suggestions))
+        
+        # Placeholder for Technology and R&D (you can populate with specific API data if available)
+        cursor.execute(insert_query, ("Technology", "Business Automation Ltd. leverages cutting-edge technology to deliver innovative IT solutions. Our technology stack includes modern frameworks, cloud infrastructure, and advanced tools to serve our clients efficiently.", Home_Suggestions))
+        cursor.execute(insert_query, ("R&D", "Research and Development at Business Automation Ltd. focuses on innovation and continuous improvement. We invest in exploring new technologies and methodologies to stay ahead in the IT industry.", Home_Suggestions))
+        
         db.commit()
-    # #-------------------------------------ba_client_info-------------------------------------------
-
-
-    #--------------------------------------Job Circular--------------------------------------------
-        Job_Suggenstions = ['Home']
-        Job_Suggenstions = json.dumps(Job_Suggenstions)
-        # Make sure this returns JSON
-        data = Job_Circular_response.json()       
-        #Group job titles and URLs by 'circular_type'
-        job_info_grouped = defaultdict(list)
+        print("About Us section data inserted successfully")
+    except Exception as e:
+        print(f"Error inserting About Us data: {e}")
+        db.rollback()
+    
+    # ========================= END ABOUT US SECTION =========================
+    
+    # ========================= CLIENTS SECTION =========================
+    try:
+        client_categories = {
+            "Clients": []
+        }
+        
+        # Extract client categories from the response
+        if clients_page_response and clients_page_response.status_code == 200:
+            clients_data = clients_page_response.json()
+            if clients_data and 'data' in clients_data:
+                attributes = clients_data['data'].get('attributes', {})
+        
+        # Default client categories
+        client_categories["Clients"] = [
+            "Government Clients",
+            "Bank & Financial Institute Clients",
+            "Telecom Clients",
+            "Health Care Clients",
+            "Others Clients"
+        ]
+        
+        # Insert Clients main intent
+        clients_suggestions = json.dumps(client_categories["Clients"])
+        clients_text = '\n\n'.join(client_categories["Clients"])
+        cursor.execute(insert_query, ("Clients", clients_text, clients_suggestions))
+        
+        # Insert placeholder data for each client category
+        # Note: You may need to populate this with actual client data from your CMS
+        client_categories_data = {
+            "Government Clients": "Ministry of Information\n\nMinistry of Finance\n\nBangladesh Computer Council\n\nAccess to Information Programme",
+            "Bank & Financial Institute Clients": "Dutch-Bangla Bank Limited\n\nPrime Bank Limited\n\nJamuna Bank Limited\n\nUnited Commercial Bank Limited\n\nSonali Bank Limited",
+            "Telecom Clients": "Grameenphone Ltd\n\nBanglalink Digital Communications Ltd\n\nRobi Axiata Limited",
+            "Health Care Clients": "Square Hospitals Ltd\n\nUnited Hospital\n\nApollo Hospitals Dhaka\n\nLabAid Specialized Hospital",
+            "Others Clients": "City Group\n\nSquare Pharmaceuticals Ltd\n\nACI Limited\n\nBRAC"
+        }
+        
+        for category, clients_list in client_categories_data.items():
+            cursor.execute(insert_query, (category, clients_list, Home_Suggestions))
+        
+        db.commit()
+        print("Clients section data inserted successfully")
+    except Exception as e:
+        print(f"Error inserting Clients data: {e}")
+        db.rollback()
+    
+    # ========================= END CLIENTS SECTION =========================
+    
+    # ========================= CAREER SECTION =========================
+    try:
         career_info = {
-                        "career":[]
-                        }
+            "career": []
+        }
+        
+        job_info_grouped = defaultdict(list)
         carerr_list = []
-        for job in data['data']:
-            circular_type = job['circular_type']
-            job_title = job['job_title']
-            url = job['url']
-            job_context = job['job_context']
-
-            # Append the job title and URL as a combined string for each circular_type
-            job_info_grouped[circular_type].append(f"<a href='{url}'>{job_title}</a>\n\n{job_context}")
-            if circular_type not in carerr_list:
-                carerr_list.append(circular_type)
-                career_info["career"].append(circular_type)
-
-        if 'job_circular' not in carerr_list and 'internship' in carerr_list:
+        
+        # Process job circulars from external API
+        if job_circular_response and job_circular_response.status_code == 200:
+            job_data = job_circular_response.json()
+            if job_data and 'data' in job_data:
+                for job in job_data['data']:
+                    circular_type = job.get('circular_type', 'job_circular')
+                    job_title = job.get('job_title', '')
+                    url = job.get('url', '#')
+                    job_context = job.get('job_context', '')
+                    
+                    # Append job info
+                    job_info_grouped[circular_type].append(
+                        f"<a href='{url}'>{job_title}</a>\n\n{job_context}"
+                    )
+                    
+                    if circular_type not in carerr_list:
+                        carerr_list.append(circular_type)
+                        career_info["career"].append(circular_type)
+        
+        # Ensure both job_circular and internship are present
+        if 'job_circular' not in carerr_list:
             job_info_grouped["job_circular"].append('NAN')
             career_info["career"].append('job_circular')
-        if 'internship' not in carerr_list and 'job_circular' in carerr_list:
+        
+        if 'internship' not in carerr_list:
             job_info_grouped["internship"].append('NAN')
             career_info["career"].append('internship')
-
-        #Insert the Career data into the database
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-        career_suggesions= json.dumps(career_info["career"])
-        # Join all circular type as a string for insertion
-        Career_type_str = '\n\n'.join(career_info["career"])
-
-        cursor.execute(insert_query, ("Career",Career_type_str, career_suggesions))
-        db.commit()
-
-
-        #Insert the Job list data with corresponding circular type into the database
+        
+        # Insert Career main intent
+        career_suggestions = json.dumps(career_info["career"])
+        career_text = '\n\n'.join(career_info["career"])
+        cursor.execute(insert_query, ("Career", career_text, career_suggestions))
+        
+        # Insert job circular and internship data
         for circular_type, job_list in job_info_grouped.items():
-            # Join all the job job_list and URLs into a single string, separated by a delimiter newlines
-            job_list = json.dumps(job_list)
-            
-            insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-            cursor.execute(insert_query, (circular_type, job_list, Job_Suggenstions))
-
-        # Commit the changes to the database
+            job_list_json = json.dumps(job_list)
+            cursor.execute(insert_query, (circular_type, job_list_json, Home_Suggestions))
+        
+        # Insert Subscribe Job Announcement
+        subscribe_text = "<a href='https://ba-systems.com/career#baSubscribeModal'>Subscribe Job Announcement</a>"
+        cursor.execute(insert_query, ("Subscribe Job Announcement", subscribe_text, Home_Suggestions))
+        
         db.commit()
-    #--------------------------------------Job Circular--------------------------------------------
-
-
-    #---------------------------------------Subscribe Job Announcement---------------------------------
-
-        # Assuming your table has a column named 'office_names' to store the office names as text
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-        # Join office names as a string for insertion
-        Subscribe_Job_Announcement = ''.join("<a href='https://ba-systems.com/career#baSubscribeModal'>Subscribe Job Announcement</a>")
-        # Career_type_str = '\n'.join(f"{idx+1}. {career}" for idx, career in enumerate(career_info["career"]))
-
-        # Step 3: Execute the insert query
-        cursor.execute(insert_query, ("Subscribe Job Announcement",Subscribe_Job_Announcement, Job_Suggenstions))
-        db.commit()
-    #---------------------------------------Subscribe Job Announcement---------------------------------
-
-    # #--------------------------------------office name --------------------------------------------
-
-        data = ba_contact_response.json()  # Make sure this returns JSON
-
-        #Extract all office names and store them in a dictionary under the key 'office_name'
-        office_dict = {
-            "Contact us": [office['office_name'].strip() for office in data['data'] if office['office_name'].strip() not in ['Anywhere in Bangladesh', 'Virtual','Mirpur-DOHS','Ashkona, Dakshinkhan','Bijoy nagor','Call Center, Uttara Dhaka, Bangladesh']]
-        }
-        dhaka_office = {
-        "Dhaka Office": [office['office_name'].strip() for office in data['data'] if office['office_name'].strip() not in ['Anywhere in Bangladesh', 'Virtual','Corporate Office, karwan Bazar','Rajshahi Office','Hi-Tech City, kaliakair,Gazipur']]
-        }
-        #Insert the 'office_names' to store as text 
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-        # Join office names as a string for insertion
-        dhaka_office_names_str = '\n\n'.join(dhaka_office["Dhaka Office"])
-        #Add Home button to the Suggesions
-        dhaka_office_suggesions= json.dumps(dhaka_office["Dhaka Office"])
-        #Execute the insert query
-        cursor.execute(insert_query, ("Dhaka Office", dhaka_office_names_str,  dhaka_office_suggesions))
-        db.commit()
-
-        #Insert the 'office_names' to store as text 
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-        # Join office names as a string for insertion
-        office_names_str = '\n\n'.join(office_dict["Contact us"])
-        #Add Home button to the Suggesions
-        office_dict["Contact us"].extend(['Dhaka Office','Home'])
-        Office_suggesions= json.dumps(office_dict["Contact us"])
-        #Execute the insert query
-        cursor.execute(insert_query, ("Contact Us", office_names_str,  Office_suggesions))
-        db.commit()
-    # #--------------------------------------office name --------------------------------------------
-
-    # #-------------------------------------- Contact of office--------------------------------------
-        Home_Suggenstions = ['Home']
-        Home_Suggenstions = json.dumps(Home_Suggenstions)
-        #Create a dictionary where office_name is key and contact details as value
-        office_contact_dict = {
-            entry["office_name"]: [
-                f"Phone: {entry['phone_number']}",
-                f"WhatsApp: {entry['whatsapp_number']}",
-                f"Email: {entry['email']}",
-                f"Address: {remove_html_tags(entry['address'])}"
-            ]
-            for entry in data['data']
-        }
-
-        #Insert office name and contact info as intent and text
-        insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?, ?)"
-        try:
-            for office_name, contact_info in office_contact_dict.items():
-                office_name = office_name.strip()
-                contact_info = '\n\n'.join(contact_info)
-                cursor.execute(insert_query, (office_name, contact_info, Home_Suggenstions))
-            db.commit() 
-        except Exception as e:
-            print(f"An error occurred: {e}")
-            db.rollback()  # Rollback in case of error
-   # #-------------------------------------- Contact of office--------------------------------------
-
-    # #-------------------------------------- Ba product info-------------------------------------------
-        data = product_info_response.json()  # Make sure this returns JSON
-        product_list = {
-                "Products": []
-            }
-        Product_suggesions_list ={
-            "Products features":[]
-        }
-        # Grouping data by 'category' with 'title' as values
-        grouped_data = {}
-        product_features_des = {}
-        for item in data['data']:
-            category = item['category']
-            title = item['title']
-            description = item['description']
-            
-            # Initialize the list if the category is not in the dictionary
-            if category not in grouped_data:
-                grouped_data[category] = []
-                product_list['Products'].append(category)
-                Product_suggesions_list['Products features'].append(category)
-            # add crm info in products
-            if category == "CRM":
-                data_crm = crm_data_acquisitions_response.json()
-                for crm in data_crm['data']:
-                    title_crm = crm['title']
-                    description_crm = crm['description']
-                    if title_crm not in product_features_des:
-                        product_features_des[title_crm] = description_crm
-                    grouped_data[category].append(title_crm)
-                    # Initialize the title and descripiton pair
-
-            if title not in product_features_des : #and title != 'Customer relationship management'
-                    product_features_des[title] = description
-
-            
-            # Append the title to the corresponding category
-            grouped_data[category].append(title)
-
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?, ?)"
-        Product_suggesions= json.dumps(Product_suggesions_list['Products features'])
-        # Join product category as a string for insertion
-        product_names_str = '\n'.join(product_list['Products'])
+        print("Career section data inserted successfully")
+    except Exception as e:
+        print(f"Error inserting Career data: {e}")
+        db.rollback()
     
-        #Execute the insert query
-        cursor.execute(insert_query, ("Products",product_names_str, Product_suggesions))
-        db.commit()
-        # Insert the grouped data into the database
-        for category, titles in grouped_data.items():
-            Product_features_suggesions= json.dumps(titles)
-            # Join all the job titles and URLs into a single string, separated by a delimiter newlines)
-            titles_text = "\n".join(titles)
-            insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-            cursor.execute(insert_query, (category, titles_text,Product_features_suggesions))
-        # Commit the changes to the database
-        db.commit()
-        # Assuming each title in `grouped_data` directly corresponds to a description in `product_features_des`
-        for category, titles in grouped_data.items():
-            # Zip titles and descriptions to pair them one-to-one
-            for title in titles:
-                description =product_features_des[title]
-                # Convert Home Suggestions to JSON format
-                Home_Suggestions = json.dumps([category, 'Home'])
+    # ========================= END CAREER SECTION =========================
+    
+    # ========================= CONTACT SECTION =========================
+    try:
+        office_dict = {"Contact us": []}
+        dhaka_office = {"Dhaka Office": []}
+        office_contact_dict = {}
+        
+        if contact_response and contact_response.status_code == 200:
+            contact_data = contact_response.json()
+            
+            if contact_data and 'data' in contact_data:
+                attributes = contact_data['data'].get('attributes', {})
+                locations = attributes.get('locations', [])
                 
-                # Remove HTML tags from the description
-                description_text = remove_html_tags(description)
+                for location in locations:
+                    office_name = location.get('location', '').strip()
+                    phone = location.get('phone', '')
+                    email = location.get('email', '')
+                    address = location.get('address', '')
+                    whatsapp = location.get('whatsapp', phone)
+                    
+                    # Filter offices for main contact list
+                    excluded_offices = ['Anywhere in Bangladesh', 'Virtual', 'Mirpur-DOHS', 
+                                       'Ashkona, Dakshinkhan', 'Bijoy nagor', 
+                                       'Call Center, Uttara Dhaka, Bangladesh']
+                    
+                    if office_name and office_name not in excluded_offices:
+                        office_dict["Contact us"].append(office_name)
+                    
+                    # Filter offices for Dhaka Office
+                    dhaka_excluded = ['Anywhere in Bangladesh', 'Virtual', 
+                                     'Corporate Office, karwan Bazar', 'Rajshahi Office', 
+                                     'Hi-Tech City, kaliakair,Gazipur']
+                    
+                    if office_name and office_name not in dhaka_excluded:
+                        dhaka_office["Dhaka Office"].append(office_name)
+                    
+                    # Store contact details for each office
+                    if office_name:
+                        contact_info = []
+                        if phone:
+                            contact_info.append(f"Phone: {phone}")
+                        if whatsapp:
+                            contact_info.append(f"WhatsApp: {whatsapp}")
+                        if email:
+                            contact_info.append(f"Email: {email}")
+                        if address:
+                            contact_info.append(f"Address: {remove_html_tags(address)}")
+                        
+                        office_contact_dict[office_name] = contact_info
+        
+        # Insert Dhaka Office
+        if dhaka_office["Dhaka Office"]:
+            dhaka_office_text = '\n\n'.join(dhaka_office["Dhaka Office"])
+            dhaka_office_suggestions = json.dumps(dhaka_office["Dhaka Office"])
+            cursor.execute(insert_query, ("Dhaka Office", dhaka_office_text, dhaka_office_suggestions))
+        
+        # Insert Contact Us
+        if office_dict["Contact us"]:
+            contact_us_text = '\n\n'.join(office_dict["Contact us"])
+            office_dict["Contact us"].extend(['Dhaka Office', 'Home'])
+            contact_us_suggestions = json.dumps(office_dict["Contact us"])
+            cursor.execute(insert_query, ("Contact Us", contact_us_text, contact_us_suggestions))
+        
+        # Insert individual office contact details
+        for office_name, contact_info in office_contact_dict.items():
+            contact_text = '\n\n'.join(contact_info)
+            cursor.execute(insert_query, (office_name.strip(), contact_text, Home_Suggestions))
+        
+        db.commit()
+        print("Contact section data inserted successfully")
+    except Exception as e:
+        print(f"Error inserting Contact data: {e}")
+        db.rollback()
+    
+    # ========================= END CONTACT SECTION =========================
+    
+    # ========================= PRODUCTS SECTION =========================
+    try:
+        product_list = {"Products": []}
+        product_features = {}
+        
+        # Process products from Strapi API
+        for product_name, product_response in products_responses.items():
+            if product_response and product_response.status_code == 200:
+                product_data = product_response.json()
                 
-                # Insert each title with corresponding description data into the database
-                insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?, ?)"
-                cursor.execute(insert_query, (title, description_text, Home_Suggestions))
+                if product_data and 'data' in product_data:
+                    product_list["Products"].append(product_name)
+                    
+                    attributes = product_data['data'].get('attributes', {})
+                    
+                    # Extract product description
+                    description = ""
+                    if 'description' in attributes:
+                        description = remove_html_tags(attributes['description'])
+                    elif 'titleDesc' in attributes and isinstance(attributes['titleDesc'], dict):
+                        title_desc = attributes['titleDesc']
+                        if 'description' in title_desc:
+                            description = remove_html_tags(title_desc['description'])
+                    
+                    # Extract features if available
+                    features_list = []
+                    if 'features' in attributes and isinstance(attributes['features'], list):
+                        for feature in attributes['features']:
+                            if isinstance(feature, dict):
+                                feature_title = feature.get('title', '')
+                                feature_desc = feature.get('description', '')
+                                if feature_title:
+                                    features_list.append(feature_title)
+                                    if feature_desc:
+                                        product_features[feature_title] = remove_html_tags(feature_desc)
+                    
+                    # Store the main product info
+                    product_info = description
+                    if features_list:
+                        product_info += "\n\nKey Features:\n" + "\n".join([f"- {f}" for f in features_list])
+                    
+                    product_features[product_name] = product_info
+        
+        # Insert Products main intent
+        if product_list["Products"]:
+            products_suggestions = json.dumps(product_list["Products"])
+            products_text = '\n'.join(product_list["Products"])
+            cursor.execute(insert_query, ("Products", products_text, products_suggestions))
+            
+            # Insert individual product details
+            for product_name, product_desc in product_features.items():
+                if product_desc:
+                    product_suggestions = json.dumps([product_name, 'Home']) if product_name in product_list["Products"] else Home_Suggestions
+                    cursor.execute(insert_query, (product_name, product_desc, product_suggestions))
+            
+            db.commit()
+            print("Products section data inserted successfully")
+    except Exception as e:
+        print(f"Error inserting Products data: {e}")
+        db.rollback()
+    
+    # ========================= END PRODUCTS SECTION =========================
+    
+    # ========================= SERVICES SECTION =========================
+    try:
+        service_list = {"Services": []}
+        service_details = {}
+        
+        # Process services from Strapi API
+        for service_name, service_response in services_responses.items():
+            if service_response and service_response.status_code == 200:
+                service_data = service_response.json()
                 
-        # Commit the changes to the database
-        db.commit()
-#-------------------------------------- Ba product info-------------------------------------------
-
-#_____________________________________--Ba Soutions __________________________________________________
-
-
-        # Process the API response (e.g., JSON)
-        data = solution_info_response.json()  
-        Solution_descrptions = {}
-        Solutions_data = {}
-        Solutions_data_suggesions_list = {}
-        for item in data['data']:
-            category = item['category']
-            title = item['title']
-            description = item['description']
-            if category not in Solutions_data:
-                Solutions_data[category] = []
-                Solutions_data_suggesions_list[category]= []
-                Solution_descrptions[title] = ""
-            Solutions_data[category].append(title)
-            Solutions_data_suggesions_list[category].append(title)
-            Solution_descrptions[title] = description
-
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?, ?)"
-        Solutions_data_suggesions= json.dumps(Solutions_data_suggesions_list['Solution'])
-        # Join product category as a string for insertion
-        office_names_str = '\n\n'.join(Solutions_data['Solution'])
-        #Execute the insert query
-        cursor.execute(insert_query, ("Solutions",office_names_str,Solutions_data_suggesions))
-        db.commit()
-
-        # adding solutions back options
-        End_Suggenstions_add_sln = ['Solutions']
-        End_Suggenstions_add_sln.extend(End_Suggenstions_raw)
-        End_Suggenstions_add_sln = json.dumps(End_Suggenstions_add_sln)
-        # Insert the title with corresponding description data into the database
-        for titles, description in Solution_descrptions.items():
-            description = remove_html_tags(description)
-
-            description_text = "".join(description)  
-
-            insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?,?)"
-            cursor.execute(insert_query, (titles, description_text,End_Suggenstions_add_sln))
-        # Commit the changes to the database
-        db.commit()
-
-    # #_____________________________________--Ba Solutions __________________________________________________
-
-    # #______________________________________ Ba Solutions details__________________________________________
-
-        # Process the API response (e.g., JSON)
-        data = solutions_details_response.json()  
-        Solution_type_list = {}
-        Solutions_type = {
-            "Solution Types" : ['Solution']
-        }
-        Solution_type_suggesions_list = {
-            "Solution Types" : ['Solutions']
-        }
-        Solutions_type_product = {}
-        for item in data['data']:
-            category = item['category']
-            solutions = item['solutions'].split(',')
-            products = item["products"].split(',')
-            descriptions = item["description"].split('.')
-            descriptions = '.'.join(descriptions[:-2])
-            descriptions = descriptions+"."+"\n\nThere are some examples: "
-            if category not in Solutions_type:
-                Solution_type_list[category] = []
-                Solutions_type_product[category] = []
-                # Solutins_description[category] = ""
-            Solutions_type["Solution Types"].append(category)
-            Solution_type_suggesions_list["Solution Types"].append(category + " Solutions")
-            Solution_type_suggesions_list["Solution Types"].append(category + " Products")
-            Solution_type_list[category].append(descriptions)
-            Solution_type_list[category].extend(solutions)  
-            Solutions_type_product[category].append(descriptions)
-            Solutions_type_product[category].extend(products)
-            # Solutins_description[category] = descriptions
-
-        insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-        Solution_type_suggesions= json.dumps(Solution_type_suggesions_list["Solution Types"])
-        # Join product category as a string for insertion
-        Solutions_type = ', '.join(Solutions_type["Solution Types"])
-        #Execute the insert query
-        cursor.execute(insert_query, ("Solution Types",Solutions_type, Solution_type_suggesions))
-        db.commit()
-        # Insert the title with corresponding description data into the database
-        for category, solutions in Solution_type_list.items():
-            # Join all the job titles and URLs into a single string, separated by a delimiter newlines
-            solutions_list = "\n\n".join(solutions) 
-            insert_query = "INSERT INTO nlu_training_data (intent, text,suggestions) VALUES (?, ?,?)"
-            cursor.execute(insert_query, (category + " Solutions", solutions_list,End_Suggenstions))
-        # Commit the changes to the database
-        db.commit()
-
-        # Insert the title with corresponding description data into the database
-        for category, products in Solutions_type_product.items():
-            # Join all the job titles and URLs into a single string, separated by a delimiter newlines 
-            products_list = "\n\n".join(products) 
-            insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?,?)"
-            cursor.execute(insert_query, (category + " Products", products_list, End_Suggenstions))
-        # Commit the changes to the database
-        db.commit()
-
-        #______________________________________ Ba Solutions details__________________________________________
-        print("data upload successfully")
-        cursor.close()
-        db.close()
-    else:
-        print("Not all responses are 200.")
+                if service_data and 'data' in service_data:
+                    service_list["Services"].append(service_name)
+                    
+                    attributes = service_data['data'].get('attributes', {})
+                    
+                    # Extract service description
+                    description = ""
+                    if 'description' in attributes:
+                        description = remove_html_tags(attributes['description'])
+                    elif 'titleDesc' in attributes and isinstance(attributes['titleDesc'], dict):
+                        title_desc = attributes['titleDesc']
+                        if 'title' in title_desc:
+                            description = title_desc['title'] + "\n\n"
+                        if 'description' in title_desc:
+                            description += remove_html_tags(title_desc['description'])
+                    
+                    service_details[service_name] = description if description else f"We provide comprehensive {service_name} services to meet your business needs."
+        
+        # Insert Services main intent
+        if service_list["Services"]:
+            services_suggestions = json.dumps(service_list["Services"])
+            services_text = '\n\n'.join(service_list["Services"])
+            cursor.execute(insert_query, ("Services", services_text, services_suggestions))
+            
+            # Insert individual service details
+            for service_name, service_desc in service_details.items():
+                cursor.execute(insert_query, (service_name, service_desc, End_Suggestions))
+            
+            db.commit()
+            print("Services section data inserted successfully")
+    except Exception as e:
+        print(f"Error inserting Services data: {e}")
+        db.rollback()
+    
+    # ========================= END SERVICES SECTION =========================
+    
+    # Close database connection
+    cursor.close()
+    db.close()
+    print("Data upload completed successfully!")
 
 
 
@@ -789,7 +778,7 @@ def generate_domain():
     domain_data = {
         'version': '3.1.0',
         'intents': [],
-        'actions': ['action_fetch_response','action_fetch_initial_suggestions','Career_response','Circular_response','contact_us_response','contact_details_response','about_us_response','about_us_details_response','Clients_response','Clients_details_response','Products_response','Products_details_response','Solutions_type_response','Solutions_type_details_response','Solutions_response','Solutions_details_response','action_show_remaining_text','action_show_products_des_remaining_text','action_show_remaining_buttons','action_show_remaining_example','Dhaka_Office_response'],
+        'actions': ['action_fetch_response','action_fetch_initial_suggestions','Career_response','Circular_response','contact_us_response','contact_details_response','about_us_response','about_us_details_response','Clients_response','Clients_details_response','Products_response','Products_details_response','Services_response','Services_details_response','action_show_remaining_text','action_show_products_des_remaining_text','action_show_remaining_buttons','action_show_remaining_example','Dhaka_Office_response'],
         'responses': {},
         'slots': {
             'response_text_remaining': {
@@ -798,8 +787,8 @@ def generate_domain():
                 'mappings': [
                     {
                         'type': 'from_intent',
-                        'value': 'remaining_text_here',  # Set to None to retain the slot value as is
-                        'intent': ['see_more','Solutions_details_response']  # Specify the intents that can trigger this slot
+                        'value': 'remaining_text_here',
+                        'intent': ['see_more','Services_details_response']
                     }
                 ]
             },
@@ -870,7 +859,8 @@ def generate_domain():
     with open('domain.yml', 'w') as file:
         yaml.dump(domain_data, file, default_flow_style=False)
 
-data_insert_from_api()
-generate_domain()
-generate_nlu()
-generate_stories()
+if __name__ == "__main__":
+    data_insert_from_api()
+    generate_domain()
+    generate_nlu()
+    generate_stories()

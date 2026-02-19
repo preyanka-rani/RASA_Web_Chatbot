@@ -34,17 +34,13 @@ stories:
   steps:
   - intent: About Us
   - action: about_us_response
-- story: Award_story
+- story: Technology_story
   steps:
-  - intent: Award
+  - intent: Technology
   - action: about_us_details_response
 - story: R&D_story
   steps:
   - intent: R&D
-  - action: about_us_details_response
-- story: Technology_story
-  steps:
-  - intent: Technology
   - action: about_us_details_response
 - story: Clients_story
   steps:
@@ -58,6 +54,10 @@ stories:
   steps:
   - intent: Bank & Financial Institute Clients
   - action: Clients_details_response
+- story: Telecom Clients_story
+  steps:
+  - intent: Telecom Clients
+  - action: Clients_details_response
 - story: Health Care Clients_story
   steps:
   - intent: Health Care Clients
@@ -70,347 +70,63 @@ stories:
   steps:
   - intent: Career
   - action: Career_response
+- story: job_circular_story
+  steps:
+  - intent: job_circular
+  - action: Circular_response
+- story: internship_story
+  steps:
+  - intent: internship
+  - action: Circular_response
 - story: Subscribe Job Announcement_story
   steps:
   - intent: Subscribe Job Announcement
-  - action: action_fetch_response
-- story: Dhaka Office_story
-  steps:
-  - intent: Dhaka Office
-  - action: Dhaka_Office_response
-- story: Contact Us_story
-  steps:
-  - intent: Contact Us
-  - action: contact_us_response
-- story: Corporate Office, karwan Bazar_story
-  steps:
-  - intent: Corporate Office, karwan Bazar
-  - action: contact_details_response
-- story: Mirpur-DOHS_story
-  steps:
-  - intent: Mirpur-DOHS
-  - action: contact_details_response
-- story: Hi-Tech City, kaliakair,Gazipur_story
-  steps:
-  - intent: Hi-Tech City, kaliakair,Gazipur
-  - action: contact_details_response
-- story: Ashkona, Dakshinkhan_story
-  steps:
-  - intent: Ashkona, Dakshinkhan
-  - action: contact_details_response
-- story: Rajshahi Office_story
-  steps:
-  - intent: Rajshahi Office
-  - action: contact_details_response
-- story: Anywhere in Bangladesh_story
-  steps:
-  - intent: Anywhere in Bangladesh
-  - action: action_fetch_response
-- story: Virtual_story
-  steps:
-  - intent: Virtual
   - action: action_fetch_response
 - story: Products_story
   steps:
   - intent: Products
   - action: Products_response
-- story: CRM_story
+- story: Services_story
   steps:
-  - intent: CRM
-  - action: Products_details_response
-- story: EBS_story
+  - intent: Services
+  - action: Services_response
+- story: AI-Driven Cybersecurity_story
   steps:
-  - intent: EBS
-  - action: Products_details_response
-- story: insightdb_story
-  steps:
-  - intent: insightdb
-  - action: Products_details_response
-- story: OSSP_story
-  steps:
-  - intent: OSSP
-  - action: Products_details_response
-- story: Lead management_story
-  steps:
-  - intent: Lead management
-  - action: action_fetch_response
-- story: Contact management_story
-  steps:
-  - intent: Contact management
-  - action: action_fetch_response
-- story: Email management_story
-  steps:
-  - intent: Email management
-  - action: action_fetch_response
-- story: Reporting & analysis_story
-  steps:
-  - intent: Reporting & analysis
-  - action: action_fetch_response
-- story: Take Your Customer Relations To The Next Level_story
-  steps:
-  - intent: Take Your Customer Relations To The Next Level
-  - action: action_fetch_response
-- story: Document management_story
-  steps:
-  - intent: Document management
-  - action: action_fetch_response
-- story: Dashboard_story
-  steps:
-  - intent: Dashboard
-  - action: action_fetch_response
-- story: Customer relationship management_story
-  steps:
-  - intent: Customer relationship management
-  - action: action_fetch_response
-- story: Billing management_story
-  steps:
-  - intent: Billing management
-  - action: action_fetch_response
-- story: Customer relationship management (CRM)_story
-  steps:
-  - intent: Customer relationship management (CRM)
-  - action: action_fetch_response
-- story: Data analysis_story
-  steps:
-  - intent: Data analysis
-  - action: action_fetch_response
-- story: Inventory management_story
-  steps:
-  - intent: Inventory management
-  - action: action_fetch_response
-- story: Project management_story
-  steps:
-  - intent: Project management
-  - action: action_fetch_response
-- story: Reporting_story
-  steps:
-  - intent: Reporting
-  - action: action_fetch_response
-- story: Sales and marketing_story
-  steps:
-  - intent: Sales and marketing
-  - action: action_fetch_response
-- story: Support ticketing management_story
-  steps:
-  - intent: Support ticketing management
-  - action: action_fetch_response
-- story: Helping  decision_story
-  steps:
-  - intent: Helping  decision
-  - action: action_fetch_response
-- story: Microservice  application_story
-  steps:
-  - intent: Microservice  application
-  - action: action_fetch_response
-- story: Multi source dashboard_story
-  steps:
-  - intent: Multi source dashboard
-  - action: action_fetch_response
-- story: Object  minimize option_story
-  steps:
-  - intent: Object  minimize option
-  - action: action_fetch_response
-- story: Quick  implementation_story
-  steps:
-  - intent: Quick  implementation
-  - action: action_fetch_response
-- story: Single windows_story
-  steps:
-  - intent: Single windows
-  - action: action_fetch_response
-- story: Support  google sheet_story
-  steps:
-  - intent: Support  google sheet
-  - action: action_fetch_response
-- story: Support No  SQL database_story
-  steps:
-  - intent: Support No  SQL database
-  - action: action_fetch_response
-- story: Support windows  & android OS_story
-  steps:
-  - intent: Support windows  & android OS
-  - action: action_fetch_response
-- story: Visualize & monitor  performance_story
-  steps:
-  - intent: Visualize & monitor  performance
-  - action: action_fetch_response
-- story: Work on  multiple device_story
-  steps:
-  - intent: Work on  multiple device
-  - action: action_fetch_response
-- story: Zero  programming_story
-  steps:
-  - intent: Zero  programming
-  - action: action_fetch_response
-- story: Blockchin_story
-  steps:
-  - intent: Blockchin
-  - action: action_fetch_response
-- story: Insight (dashboard)_story
-  steps:
-  - intent: Insight (dashboard)
-  - action: action_fetch_response
-- story: Meeting management_story
-  steps:
-  - intent: Meeting management
-  - action: action_fetch_response
-- story: Notification_story
-  steps:
-  - intent: Notification
-  - action: action_fetch_response
-- story: Online payment_story
-  steps:
-  - intent: Online payment
-  - action: action_fetch_response
-- story: OSSPID_story
-  steps:
-  - intent: OSSPID
-  - action: action_fetch_response
-- story: Report engine_story
-  steps:
-  - intent: Report engine
-  - action: action_fetch_response
-- story: Secured document_story
-  steps:
-  - intent: Secured document
-  - action: action_fetch_response
-- story: Stakeholder integration_story
-  steps:
-  - intent: Stakeholder integration
-  - action: action_fetch_response
-- story: Training system_story
-  steps:
-  - intent: Training system
-  - action: action_fetch_response
-- story: Work Flow Engine_story
-  steps:
-  - intent: Work Flow Engine
-  - action: action_fetch_response
-- story: Solutions_story
-  steps:
-  - intent: Solutions
-  - action: Solutions_response
+  - intent: AI-Driven Cybersecurity
+  - action: Services_details_response
 - story: API Integration_story
   steps:
   - intent: API Integration
-  - action: Solutions_details_response
-- story: Business Process Reengineering_story
+  - action: Services_details_response
+- story: Application Migration_story
   steps:
-  - intent: Business Process Reengineering
-  - action: Solutions_details_response
-- story: Customer Service Management_story
+  - intent: Application Migration
+  - action: Services_details_response
+- story: Mobile App Development_story
   steps:
-  - intent: Customer Service Management
-  - action: Solutions_details_response
-- story: Service delivery Management_story
+  - intent: Mobile App Development
+  - action: Services_details_response
+- story: Software Development_story
   steps:
-  - intent: Service delivery Management
-  - action: Solutions_details_response
-- story: Payment gateway Integration_story
+  - intent: Software Development
+  - action: Services_details_response
+- story: DevOps Service_story
   steps:
-  - intent: Payment gateway Integration
-  - action: Solutions_details_response
-- story: Web portal & website development_story
-  steps:
-  - intent: Web portal & website development
-  - action: Solutions_details_response
-- story: Mobile App development_story
-  steps:
-  - intent: Mobile App development
-  - action: Solutions_details_response
-- story: Digitization of organization_story
-  steps:
-  - intent: Digitization of organization
-  - action: Solutions_details_response
-- story: Geographic information system (GIS) map_story
-  steps:
-  - intent: Geographic information system (GIS) map
-  - action: Solutions_details_response
-- story: Office automation_story
-  steps:
-  - intent: Office automation
-  - action: Solutions_details_response
-- story: Workflow automation system_story
-  steps:
-  - intent: Workflow automation system
-  - action: Solutions_details_response
-- story: Customer support system_story
-  steps:
-  - intent: Customer support system
-  - action: Solutions_details_response
-- story: Solution Customization_story
-  steps:
-  - intent: Solution Customization
-  - action: Solutions_details_response
-- story: Technology Consulting and System Audits_story
-  steps:
-  - intent: Technology Consulting and System Audits
-  - action: Solutions_details_response
-- story: Process Automation System_story
-  steps:
-  - intent: Process Automation System
-  - action: Solutions_details_response
+  - intent: DevOps Service
+  - action: Services_details_response
 - story: ETL & Data Warehouse_story
   steps:
   - intent: ETL & Data Warehouse
-  - action: Solutions_details_response
-- story: Solution Types_story
+  - action: Services_details_response
+- story: Managed Service_story
   steps:
-  - intent: Solution Types
-  - action: Solutions_type_response
-- story: Bank Solutions_story
+  - intent: Managed Service
+  - action: Services_details_response
+- story: Record Digitization_story
   steps:
-  - intent: Bank Solutions
-  - action: Solutions_type_details_response
-- story: Government Solutions_story
+  - intent: Record Digitization
+  - action: Services_details_response
+- story: Tech Support_story
   steps:
-  - intent: Government Solutions
-  - action: Solutions_type_details_response
-- story: Telecom Solutions_story
-  steps:
-  - intent: Telecom Solutions
-  - action: Solutions_type_details_response
-- story: Health Solutions_story
-  steps:
-  - intent: Health Solutions
-  - action: Solutions_type_details_response
-- story: Education Solutions_story
-  steps:
-  - intent: Education Solutions
-  - action: Solutions_type_details_response
-- story: Retails Solutions_story
-  steps:
-  - intent: Retails Solutions
-  - action: Solutions_type_details_response
-- story: Others Solutions_story
-  steps:
-  - intent: Others Solutions
-  - action: Solutions_type_details_response
-- story: Bank Products_story
-  steps:
-  - intent: Bank Products
-  - action: Solutions_type_details_response
-- story: Government Products_story
-  steps:
-  - intent: Government Products
-  - action: Solutions_type_details_response
-- story: Telecom Products_story
-  steps:
-  - intent: Telecom Products
-  - action: Solutions_type_details_response
-- story: Health Products_story
-  steps:
-  - intent: Health Products
-  - action: Solutions_type_details_response
-- story: Education Products_story
-  steps:
-  - intent: Education Products
-  - action: Solutions_type_details_response
-- story: Retails Products_story
-  steps:
-  - intent: Retails Products
-  - action: Solutions_type_details_response
-- story: Others Products_story
-  steps:
-  - intent: Others Products
-  - action: Solutions_type_details_response
+  - intent: Tech Support
+  - action: Services_details_response

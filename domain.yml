@@ -11,10 +11,8 @@ actions:
 - Clients_details_response
 - Products_response
 - Products_details_response
-- Solutions_type_response
-- Solutions_type_details_response
-- Solutions_response
-- Solutions_details_response
+- Services_response
+- Services_details_response
 - action_show_remaining_text
 - action_show_products_des_remaining_text
 - action_show_remaining_buttons
@@ -29,100 +27,30 @@ intents:
 - see_more_example
 - Dhaka Office
 - About Us
-- Award
-- R&D
 - Technology
+- R&D
 - Clients
 - Government Clients
 - Bank & Financial Institute Clients
+- Telecom Clients
 - Health Care Clients
 - Others Clients
 - Career
+- job_circular
+- internship
 - Subscribe Job Announcement
-- Contact Us
-- Corporate Office, karwan Bazar
-- Mirpur-DOHS
-- Hi-Tech City, kaliakair,Gazipur
-- Ashkona, Dakshinkhan
-- Rajshahi Office
-- Anywhere in Bangladesh
-- Virtual
 - Products
-- CRM
-- EBS
-- insightdb
-- OSSP
-- Lead management
-- Contact management
-- Email management
-- Reporting & analysis
-- Take Your Customer Relations To The Next Level
-- Document management
-- Dashboard
-- Customer relationship management
-- Billing management
-- Customer relationship management (CRM)
-- Data analysis
-- Inventory management
-- Project management
-- Reporting
-- Sales and marketing
-- Support ticketing management
-- Helping  decision
-- Microservice  application
-- Multi source dashboard
-- Object  minimize option
-- Quick  implementation
-- Single windows
-- Support  google sheet
-- Support No  SQL database
-- Support windows  & android OS
-- Visualize & monitor  performance
-- Work on  multiple device
-- Zero  programming
-- Blockchin
-- Insight (dashboard)
-- Meeting management
-- Notification
-- Online payment
-- OSSPID
-- Report engine
-- Secured document
-- Stakeholder integration
-- Training system
-- Work Flow Engine
-- Solutions
+- Services
+- AI-Driven Cybersecurity
 - API Integration
-- Business Process Reengineering
-- Customer Service Management
-- Service delivery Management
-- Payment gateway Integration
-- Web portal & website development
-- Mobile App development
-- Digitization of organization
-- Geographic information system (GIS) map
-- Office automation
-- Workflow automation system
-- Customer support system
-- Solution Customization
-- Technology Consulting and System Audits
-- Process Automation System
+- Application Migration
+- Mobile App Development
+- Software Development
+- DevOps Service
 - ETL & Data Warehouse
-- Solution Types
-- Bank Solutions
-- Government Solutions
-- Telecom Solutions
-- Health Solutions
-- Education Solutions
-- Retails Solutions
-- Others Solutions
-- Bank Products
-- Government Products
-- Telecom Products
-- Health Products
-- Education Products
-- Retails Products
-- Others Products
+- Managed Service
+- Record Digitization
+- Tech Support
 responses: {}
 session_config:
   carry_over_slots_to_new_session: true
@@ -160,7 +88,7 @@ slots:
     mappings:
     - intent:
       - see_more
-      - Solutions_details_response
+      - Services_details_response
       type: from_intent
       value: remaining_text_here
     type: text

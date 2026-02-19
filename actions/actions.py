@@ -69,8 +69,8 @@ class ActionFetchInitialSuggestions(Action):
 
     def run(self, dispatcher: CollectingDispatcher, tracker, domain):
         # Initial suggestions for new users
-        # initial_suggestions = ["Career","Contact Us","About Us", "Products", "Solution Types"] 
-        initial_suggestions = ["Career","Contact Us","About Us"] 
+        # initial_suggestions = ["Career","Contact Us","About Us", "Products", "Services"] 
+        initial_suggestions = ["Career","Contact Us","About Us","Services"] 
 
         # Create buttons for initial suggestions
         buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in initial_suggestions]
@@ -1373,9 +1373,9 @@ class FetchProductsDetailsResponse(Action):
 
         return []
 
-class FetchSolutionsTypeResponse(Action):
+class FetchServicesResponse(Action):
     def name(self):
-        return "Solutions_type_response"
+        return "Services_response"
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
         user_intent = tracker.get_intent_of_latest_message()
@@ -1395,10 +1395,10 @@ class FetchSolutionsTypeResponse(Action):
 
             if result:
                 response_text, suggestions_json = result
-                dispatcher.utter_message(text=f"We deliver different type of solutions like {response_text}")
-                # -----------------------------Back To The Products------------------------
+                dispatcher.utter_message(text=f"We deliver different types of services including {response_text}")
+                # -----------------------------Back To Home------------------------
                 home_buttons = [{"title": "Home", "payload": "/Home"}]
-                # -----------------------------Back To The Products------------------------
+                # -----------------------------Back To Home------------------------
                 if suggestions_json:
                     suggestions = json.loads(suggestions_json)
                     initial_buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions[:5]]
@@ -1409,12 +1409,11 @@ class FetchSolutionsTypeResponse(Action):
                         initial_buttons.extend(see_more_button)
                     
                     initial_buttons.extend(home_buttons)
-                    dispatcher.utter_message(text=f"Discover more about {user_intent}", buttons=initial_buttons)
+                    dispatcher.utter_message(text=f"Discover more about our {user_intent}", buttons=initial_buttons)
                 
                 # Store additional buttons in a slot if necessary
                 if len(suggestions) > 5:
                     remaining_buttons = [suggestion for suggestion in suggestions[5:]]
-                    # remaining_buttons.extend(Solutions_Back_home_buttons)
                     remaining_buttons = ','.join(remaining_buttons)
                     return [SlotSet("remaining_buttons", remaining_buttons),SlotSet("back_button", None)]   
             else:
@@ -1473,9 +1472,9 @@ class FetchSolutionsTypeResponse(Action):
 
         return []
 
-class FetchSolutionsTypeDetailsResponse(Action):
+class FetchServicesDetailsResponse(Action):
     def name(self):
-        return "Solutions_type_details_response"
+        return "Services_details_response"
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
         user_intent = tracker.get_intent_of_latest_message()
@@ -1508,21 +1507,21 @@ class FetchSolutionsTypeDetailsResponse(Action):
                 # dispatcher.utter_message(text=f"{response_text_short}...")
                 dispatcher.utter_message(text=f"{response_text_short}")
 
-                # -----------------------------Back To The Solution Types------------------------
-                Product_Back_home_buttons = [{"title": "Back", "payload": "/Solution Types"},{"title": "Home", "payload": "/Home"}]
+                # -----------------------------Back To Services------------------------
+                Services_Back_home_buttons = [{"title": "Back", "payload": "/Services"},{"title": "Home", "payload": "/Home"}]
                 see_more_button= [{"title": "See More", "payload": "/see_more_example"}]
-                # -----------------------------Back To The Solution Types------------------------
+                # -----------------------------Back To Services------------------------
                 
                 # Check if there's additional text to show
                 if response_text_remaining:
-                    see_more_button.extend(Product_Back_home_buttons)
+                    see_more_button.extend(Services_Back_home_buttons)
                     dispatcher.utter_message(text="Need more information? Click below!", buttons=see_more_button)
 
                     # Store the remaining response in a slot for retrieval in a new action
-                    return [SlotSet("remaining_example", response_text_remaining),SlotSet("back_button", 'Solution Types')]
+                    return [SlotSet("remaining_example", response_text_remaining),SlotSet("back_button", 'Services')]
                 else:
                     # Only Back and Home buttons if no remaining text
-                    dispatcher.utter_message(text="Need to go back or start something new?", buttons=Product_Back_home_buttons)
+                    dispatcher.utter_message(text="Need to go back or start something new?", buttons=Services_Back_home_buttons)
 
             # # Insert into the chatbot_session_info table
             # insert_query = """
@@ -1599,7 +1598,7 @@ class FetchSolutionsResponse(Action):
                 dispatcher.utter_message(text="We offer the customer-oriented innovative IT solutions and services allowing clients to embrace the technologies that stimulate their companies’ future growth.")
                 
                 Solutions_Back_home_buttons = [
-                    {"title": "Back", "payload": "/Solution Types"},
+                    {"title": "Back", "payload": "/Services"},
                     {"title": "Home", "payload": "/Home"}
                 ]
 
@@ -1621,7 +1620,7 @@ class FetchSolutionsResponse(Action):
                     remaining_buttons = [suggestion for suggestion in suggestions[5:]]
                     # remaining_buttons.extend(Solutions_Back_home_buttons)
                     remaining_buttons = ','.join(remaining_buttons)
-                    return [SlotSet("remaining_buttons", remaining_buttons),SlotSet("back_button", 'Solution Types')]
+                    return [SlotSet("remaining_buttons", remaining_buttons),SlotSet("back_button", 'Services')]
 
             else:
                 dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
@@ -1731,7 +1730,8 @@ class ActionShowRemainingButtons(Action):
             return []
         
 
-class FetchSolutionsDetailsResponse(Action):
+class FetchServicesDetailsResponse_old(Action):
+    """This class is kept for backwards compatibility - can be removed after testing"""
     def name(self):
         return "Solutions_details_response"
 
@@ -1770,7 +1770,7 @@ class FetchSolutionsDetailsResponse(Action):
                         text="Need more information? Click below!",
                         buttons=[
                             {"title": "See More", "payload": "/see_more"},
-                            {"title": "Back", "payload": "/Solutions"},
+                            {"title": "Back", "payload": "/Services"},
                             {"title": "Home", "payload": "/Home"}
                         ]
                     )
@@ -1781,7 +1781,7 @@ class FetchSolutionsDetailsResponse(Action):
                     dispatcher.utter_message(
                         text="Need to go back or start something new?",
                         buttons=[
-                            {"title": "Back", "payload": "/Solutions"},
+                            {"title": "Back", "payload": "/Services"},
                             {"title": "Home", "payload": "/Home"}
                         ]
                     )
@@ -1854,7 +1854,7 @@ class ShowRemainingText(Action):
             dispatcher.utter_message(
                 text="Need to go back or start something new?",
                 buttons=[
-                    {"title": "Back", "payload": "/Solutions"},
+                    {"title": "Back", "payload": "/Services"},
                     {"title": "Home", "payload": "/Home"}
                 ]
             )
@@ -1864,7 +1864,7 @@ class ShowRemainingText(Action):
             dispatcher.utter_message(
                 text="Need to go back or start something new?",
                 buttons=[
-                    {"title": "Back", "payload": "/Solutions"},
+                    {"title": "Back", "payload": "/Services"},
                     {"title": "Home", "payload": "/Home"}
                 ]
             )
