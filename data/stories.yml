@@ -30,103 +30,203 @@ stories:
   - intent: see_more_example
   - action: action_show_remaining_example
 
+- story: Our Story_story
+  steps:
+  - intent: Our Story
+  - action: about_us_details_response
+
+- story: Shaping the Future_story
+  steps:
+  - intent: Shaping the Future
+  - action: about_us_details_response
+
+- story: Our Mission_story
+  steps:
+  - intent: Our Mission
+  - action: about_us_details_response
+
+- story: Awards & Honors_story
+  steps:
+  - intent: Awards & Honors
+  - action: about_us_details_response
+
 - story: About Us_story
   steps:
   - intent: About Us
   - action: about_us_response
-- story: Technology_story
-  steps:
-  - intent: Technology
-  - action: about_us_details_response
-- story: R&D_story
-  steps:
-  - intent: R&D
-  - action: about_us_details_response
+
 - story: Clients_story
   steps:
   - intent: Clients
   - action: Clients_response
+
 - story: Government Clients_story
   steps:
   - intent: Government Clients
   - action: Clients_details_response
-- story: Bank & Financial Institute Clients_story
+
+- story: Bank & Financial Clients_story
   steps:
-  - intent: Bank & Financial Institute Clients
+  - intent: Bank & Financial Clients
   - action: Clients_details_response
-- story: Telecom Clients_story
+
+- story: International Partners_story
   steps:
-  - intent: Telecom Clients
+  - intent: International Partners
   - action: Clients_details_response
-- story: Health Care Clients_story
+
+- story: Other Clients_story
   steps:
-  - intent: Health Care Clients
+  - intent: Other Clients
   - action: Clients_details_response
-- story: Others Clients_story
-  steps:
-  - intent: Others Clients
-  - action: Clients_details_response
-- story: Career_story
-  steps:
-  - intent: Career
-  - action: Career_response
+
 - story: job_circular_story
   steps:
   - intent: job_circular
   - action: Circular_response
+
 - story: internship_story
   steps:
   - intent: internship
   - action: Circular_response
+
+- story: Hiring Process_story
+  steps:
+  - intent: Hiring Process
+  - action: Career_details_response
+
+- story: Perks & Benefits_story
+  steps:
+  - intent: Perks & Benefits
+  - action: Career_details_response
+
+- story: Our Culture_story
+  steps:
+  - intent: Our Culture
+  - action: Career_details_response
+
+- story: Career_story
+  steps:
+  - intent: Career
+  - action: Career_response
+
 - story: Subscribe Job Announcement_story
   steps:
   - intent: Subscribe Job Announcement
   - action: action_fetch_response
+
+- story: Contact Us_story
+  steps:
+  - intent: Contact Us
+  - action: contact_us_response
+
+- story: Business Office_story
+  steps:
+  - intent: Business Office
+  - action: contact_details_response
+
+- story: Innovation & Operational Hub_story
+  steps:
+  - intent: Innovation & Operational Hub
+  - action: contact_details_response
+
+- story: Software Development Unit_story
+  steps:
+  - intent: Software Development Unit
+  - action: contact_details_response
+
+- story: Assembling & Manufacturing Unit_story
+  steps:
+  - intent: Assembling & Manufacturing Unit
+  - action: contact_details_response
+
+- story: Corporate Office_story
+  steps:
+  - intent: Corporate Office
+  - action: contact_details_response
+
 - story: Products_story
   steps:
   - intent: Products
   - action: Products_response
+
+- story: EBS_story
+  steps:
+  - intent: EBS
+  - action: Products_details_response
+
+- story: GIS Collateral Databank_story
+  steps:
+  - intent: GIS Collateral Databank
+  - action: Products_details_response
+
+- story: InsightDB_story
+  steps:
+  - intent: InsightDB
+  - action: Products_details_response
+
+- story: Smart Delivery Platform_story
+  steps:
+  - intent: Smart Delivery Platform
+  - action: Products_details_response
+
+- story: Visitor Management_story
+  steps:
+  - intent: Visitor Management
+  - action: Products_details_response
+
 - story: Services_story
   steps:
   - intent: Services
   - action: Services_response
+
 - story: AI-Driven Cybersecurity_story
   steps:
   - intent: AI-Driven Cybersecurity
   - action: Services_details_response
+
 - story: API Integration_story
   steps:
   - intent: API Integration
   - action: Services_details_response
+
 - story: Application Migration_story
   steps:
   - intent: Application Migration
   - action: Services_details_response
+
 - story: Mobile App Development_story
   steps:
   - intent: Mobile App Development
   - action: Services_details_response
+
 - story: Software Development_story
   steps:
   - intent: Software Development
   - action: Services_details_response
+
 - story: DevOps Service_story
   steps:
   - intent: DevOps Service
   - action: Services_details_response
+
 - story: ETL & Data Warehouse_story
   steps:
   - intent: ETL & Data Warehouse
   - action: Services_details_response
+
 - story: Managed Service_story
   steps:
   - intent: Managed Service
   - action: Services_details_response
+
 - story: Record Digitization_story
   steps:
   - intent: Record Digitization
   - action: Services_details_response
+
 - story: Tech Support_story
   steps:
   - intent: Tech Support
   - action: Services_details_response
+

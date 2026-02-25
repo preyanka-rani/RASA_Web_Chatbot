@@ -14,24 +14,80 @@ DB_CONFIG = 'ba.db'
 BASE_URL = "https://backend.ba-systems.com"
 EBS_BASE_URL = "https://ebs.ba-systems.com"
 
-# Simple API request function for new Strapi CMS APIs
+
+# ========================= HELPERS =========================
+
 @retry(wait=wait_fixed(2), stop=stop_after_attempt(3))
 def api_request(api_url, params=None):
-   # "\"Make API request to Strapi CMS - no authentication needed for public endpoints\"\"
+    """Make API request to Strapi CMS - no authentication needed for public endpoints"""
     try:
         response = requests.get(api_url, params=params, timeout=15)
         response.raise_for_status()
         return response
     except requests.exceptions.RequestException as e:
-        print(f"API request failed: {e}")
+        print(f"API request failed for {api_url}: {e}")
         raise
 
 
+def extract_rich_text(rich_text):
+    """Extract plain text from Strapi v4 rich text format.
+    Rich text is: [{"type":"paragraph","children":[{"text":"...","type":"text"}]}]
+    """
+    if isinstance(rich_text, str):
+        return remove_html_tags(rich_text)
+    if not isinstance(rich_text, list):
+        return str(rich_text) if rich_text else ""
+
+    parts = []
+    for block in rich_text:
+        if not isinstance(block, dict):
+            continue
+        children = block.get('children', [])
+        line_parts = []
+        for child in children:
+            if isinstance(child, dict):
+                text = child.get('text', '')
+                if text:
+                    line_parts.append(text)
+        if line_parts:
+            parts.append(''.join(line_parts))
+    return '\n\n'.join(parts)
 
 
-# Function to fetch training data
+def remove_html_tags(text):
+    """Remove HTML tags and clean up whitespace"""
+    if isinstance(text, str):
+        text = re.sub(r'<.*?>', '', text)
+        text = re.sub(r'\s+', ' ', text).strip()
+        return text
+    return text
+
+
+def safe_get(data, *keys, default=""):
+    """Safely navigate nested dictionaries"""
+    current = data
+    for key in keys:
+        if isinstance(current, dict):
+            current = current.get(key, default)
+        else:
+            return default
+    return current if current is not None else default
+
+
+def fetch_api_safe(url, label=""):
+    """Fetch API with error handling, returns parsed JSON or None"""
+    try:
+        resp = api_request(url)
+        if resp and resp.status_code == 200:
+            return resp.json()
+    except Exception as e:
+        print(f"Failed to fetch {label or url}: {e}")
+    return None
+
+
+# ========================= DATA FETCHING =========================
+
 def fetch_training_data():
-    # connection = mysql.connector.connect(**DB_CONFIG)
     connection = sqlite3.connect(DB_CONFIG)
     cursor = connection.cursor()
     cursor.execute("SELECT intent, text FROM nlu_training_data")
@@ -40,228 +96,231 @@ def fetch_training_data():
     connection.close()
     return training_data
 
-# Generate NLU file
+
+# ========================= NLU GENERATION =========================
+
 def generate_nlu():
     data = fetch_training_data()
-
     with open('data/nlu.yml', 'w') as file:
-
         file.write("version: '3.1.0'\n")
         file.write("nlu:\n")
-        file.write(f"- intent: Home\n")
-        file.write(f"  examples: |\n")
-        file.write(f"    - Home\n")
 
-        file.write(f"- intent: see_more\n")
-        file.write(f"  examples: |\n")
-        file.write(f"    - see_more\n")
-
-        file.write(f"- intent: see_more_products_des\n")
-        file.write(f"  examples: |\n")
-        file.write(f"    - see_more_products_des\n")
-
-        file.write(f"- intent: see_more_buttons\n")
-        file.write(f"  examples: |\n")
-        file.write(f"    - see_more_buttons\n")
-
-        file.write(f"- intent: see_more_example\n")
-        file.write(f"  examples: |\n")
-        file.write(f"    - see_more_example\n")
-
-        file.write(f"- intent: Dhaka Office\n")
-        file.write(f"  examples: |\n")
-        file.write(f"    - Dhaka Office\n")
-
-        
-        for row in data:
-        # Assuming intent is in the first column (index 0)
-            intent = row[0]  # Access the first element of the tuple
+        # Static intents
+        static_intents = [
+            'Home', 'see_more', 'see_more_products_des',
+            'see_more_buttons', 'see_more_example', 'initial'
+        ]
+        for intent in static_intents:
             file.write(f"- intent: {intent}\n")
             file.write(f"  examples: |\n")
             file.write(f"    - {intent}\n")
-    
-# Generate stories file
+
+        # Dynamic intents from DB
+        for row in data:
+            intent = row[0]
+            file.write(f"- intent: {intent}\n")
+            file.write(f"  examples: |\n")
+            file.write(f"    - {intent}\n")
+
+
+# ========================= STORIES GENERATION =========================
+
 def generate_stories():
     data = fetch_training_data()
-    # os.makedirs('data', exist_ok=True)
     connection = sqlite3.connect(DB_CONFIG)
     cursor = connection.cursor()
     query = "SELECT text FROM nlu_training_data WHERE intent = ?"
-    cursor.execute(query, ("Contact Us",))
-    contact_list = cursor.fetchone()
-    cursor.execute(query, ("Dhaka Office",))
-    dhaka_contact_list = cursor.fetchone()
-    
-    # Handle case where dhaka_contact_list might be None
-    if dhaka_contact_list:
-        dhaka_contact_list = list(dhaka_contact_list)
-        dhaka_contact_list = dhaka_contact_list[0].split('\n\n')
-    else:
-        dhaka_contact_list = []
-    
-    contact_list = list(contact_list) if contact_list else []
-    if contact_list:
-        contact_list = contact_list[0].split('\n\n')
-    contact_list.extend(dhaka_contact_list)
 
-    query = "SELECT text FROM nlu_training_data WHERE intent = ?"
-    cursor.execute(query, ("About Us",))
-    Abouts_list = cursor.fetchone()
-    Abouts_list = list(Abouts_list)
-    Abouts_list = Abouts_list[0].split('\n\n')
+    # Build lookup lists for routing
+    def get_list(intent_name):
+        cursor.execute(query, (intent_name,))
+        result = cursor.fetchone()
+        if result:
+            return [x.strip() for x in result[0].split('\n\n') if x.strip()]
+        return []
 
-    # print("-----------------------------",Abouts_list)
+    contact_list = get_list("Contact Us")
+    about_list = get_list("About Us")
+    client_list = get_list("Clients")
+    service_list = get_list("Services")
+    career_list = get_list("Career")
 
-    query = "SELECT text FROM nlu_training_data WHERE intent = ?"
+    # Products stored as \n separated
     cursor.execute(query, ("Products",))
-    Product_list = cursor.fetchone()
-    Product_list = list(Product_list)
-    Product_list = Product_list[0].split('\n')
-
-    query = "SELECT text FROM nlu_training_data WHERE intent = ?"
-    cursor.execute(query, ("Clients",))
-    clients_list = cursor.fetchone()
-    clients_list = list(clients_list)
-    clients_list = clients_list[0].split('\n\n')
-
-    query = "SELECT text FROM nlu_training_data WHERE intent = ?"
-    cursor.execute(query, ("Services",))
-    Services_list = cursor.fetchone()
-    if Services_list:
-        Services_list = list(Services_list)
-        Services_list = Services_list[0].split('\n\n')
-    else:
-        Services_list = []
+    prod_result = cursor.fetchone()
+    product_names = []
+    if prod_result:
+        product_names = [x.strip() for x in prod_result[0].split('\n') if x.strip()]
 
     cursor.close()
     connection.close()
+
     with open('data/stories.yml', 'w') as file:
-        # os.chmod('data/nlu.yml', 0o666)
         file.write("version: '3.1.0'\n")
         file.write("stories:\n")
 
-        # Initial story for fetching initial suggestions
-        file.write("- story: Home_suggestions_story\n")
-        file.write("  steps:\n")
-        file.write("  - intent: Home\n")
-        file.write("  - action: action_fetch_initial_suggestions\n\n")
-        # Initial story for fetching initial suggestions
-        file.write("- story: initial_suggestions_story\n")
-        file.write("  steps:\n")
-        file.write("  - intent: initial\n")
-        file.write("  - action: action_fetch_initial_suggestions\n\n")
+        # Static stories
+        static_stories = [
+            ("Home_suggestions_story", "Home", "action_fetch_initial_suggestions"),
+            ("initial_suggestions_story", "initial", "action_fetch_initial_suggestions"),
+            ("see_more_products_des_story", "see_more_products_des", "action_show_products_des_remaining_text"),
+            ("see_more_story", "see_more", "action_show_remaining_text"),
+            ("see_more_buttons_story", "see_more_buttons", "action_show_remaining_buttons"),
+            ("see_more_example_story", "see_more_example", "action_show_remaining_example"),
+        ]
+        for story_name, intent, action in static_stories:
+            file.write(f"- story: {story_name}\n")
+            file.write("  steps:\n")
+            file.write(f"  - intent: {intent}\n")
+            file.write(f"  - action: {action}\n\n")
 
-        # Initial story for fetching see more info
-        file.write("- story: see_more_products_des_story\n")
-        file.write("  steps:\n")
-        file.write("  - intent: see_more_products_des\n")
-        file.write("  - action: action_show_products_des_remaining_text\n\n")
-    
-        file.write("- story: see_more_story\n")
-        file.write("  steps:\n")
-        file.write("  - intent: see_more\n")
-        file.write("  - action: action_show_remaining_text\n\n")
-
-        file.write("- story: see_more_buttons_story\n")
-        file.write("  steps:\n")
-        file.write("  - intent: see_more_buttons\n")
-        file.write("  - action: action_show_remaining_buttons\n\n")
-
-        file.write("- story: see_more_example_story\n")
-        file.write("  steps:\n")
-        file.write("  - intent: see_more_example\n")
-        file.write("  - action: action_show_remaining_example\n\n")
+        # Dynamic stories
         for row in data:
-            intent = row[0] 
+            intent = row[0]
             if intent == 'Career':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Career_response\n")
-            elif intent == 'job_circular' or intent == 'internship':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Circular_response\n")
+                action = 'Career_response'
+            elif intent in ('job_circular', 'internship'):
+                action = 'Circular_response'
             elif intent == 'Contact Us':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: contact_us_response\n")
-            elif intent == 'Dhaka Office':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Dhaka_Office_response\n")
+                action = 'contact_us_response'
             elif intent in contact_list:
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: contact_details_response\n")
+                action = 'contact_details_response'
             elif intent == 'About Us':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: about_us_response\n")
-            elif intent in Abouts_list and intent != 'Clients':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: about_us_details_response\n")
+                action = 'about_us_response'
+            elif intent in about_list and intent not in ('Clients', 'Products', 'Services', 'Career', 'Contact Us'):
+                action = 'about_us_details_response'
             elif intent == 'Clients':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Clients_response\n")
-            elif intent in clients_list:
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Clients_details_response\n")
+                action = 'Clients_response'
+            elif intent in client_list:
+                action = 'Clients_details_response'
             elif intent == 'Products':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Products_response\n")
-            elif intent in Product_list:
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Products_details_response\n")
+                action = 'Products_response'
+            elif intent in product_names:
+                action = 'Products_details_response'
             elif intent == 'Services':
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Services_response\n")
-            elif intent in Services_list:
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: Services_details_response\n")
+                action = 'Services_response'
+            elif intent in service_list:
+                action = 'Services_details_response'
+            elif intent in career_list and intent not in ('job_circular', 'internship'):
+                action = 'Career_details_response'
             else:
-                file.write(f"- story: {intent}_story\n")
-                file.write("  steps:\n")
-                file.write(f"  - intent: {intent}\n")
-                file.write(f"  - action: action_fetch_response\n")
-# Function to remove HTML tags, handling non-string values
-def remove_html_tags(text):
-    if isinstance(text, str):
-        text = re.sub(r'<.*?>', '', text)
-        # Remove leading/trailing and excessive whitespace, newlines, and carriage returns
-        text = re.sub(r'\s+', ' ', text).strip()
-        return text
-    return text  # Return the original value if it's not a string
-    
+                action = 'action_fetch_response'
 
+            file.write(f"- story: {intent}_story\n")
+            file.write("  steps:\n")
+            file.write(f"  - intent: {intent}\n")
+            file.write(f"  - action: {action}\n\n")
+
+
+# ========================= DOMAIN GENERATION =========================
+
+def generate_domain():
+    data = fetch_training_data()
+
+    domain_data = {
+        'version': '3.1.0',
+        'intents': [
+            'Home', 'initial', 'see_more', 'see_more_products_des',
+            'see_more_buttons', 'see_more_example'
+        ],
+        'actions': [
+            'action_fetch_response',
+            'action_fetch_initial_suggestions',
+            'Career_response',
+            'Career_details_response',
+            'Circular_response',
+            'contact_us_response',
+            'contact_details_response',
+            'about_us_response',
+            'about_us_details_response',
+            'Clients_response',
+            'Clients_details_response',
+            'Products_response',
+            'Products_details_response',
+            'Services_response',
+            'Services_details_response',
+            'action_show_remaining_text',
+            'action_show_products_des_remaining_text',
+            'action_show_remaining_buttons',
+            'action_show_remaining_example',
+        ],
+        'responses': {},
+        'slots': {
+            'response_text_remaining': {
+                'type': 'text',
+                'influence_conversation': False,
+                'mappings': [{
+                    'type': 'from_intent',
+                    'value': 'remaining_text_here',
+                    'intent': ['see_more', 'Services_details_response']
+                }]
+            },
+            'user_products_slot': {
+                'type': 'text',
+                'influence_conversation': False,
+                'mappings': [{
+                    'type': 'from_intent',
+                    'value': 'remaining_text_here',
+                    'intent': ['see_more_products_des', 'action_fetch_response']
+                }]
+            },
+            'remaining_buttons': {
+                'type': 'text',
+                'influence_conversation': False,
+                'mappings': [{
+                    'type': 'from_intent',
+                    'value': 'remaining_text_here',
+                    'intent': ['see_more_buttons', 'Services_response']
+                }]
+            },
+            'back_button': {
+                'type': 'text',
+                'influence_conversation': False,
+                'mappings': [{
+                    'type': 'from_intent',
+                    'value': 'remaining_text_here',
+                    'intent': ['see_more_buttons', 'Services_response']
+                }]
+            },
+            'remaining_example': {
+                'type': 'text',
+                'influence_conversation': False,
+                'mappings': [{
+                    'type': 'from_intent',
+                    'value': 'remaining_text_here',
+                    'intent': ['see_more_example', 'Services_response']
+                }]
+            }
+        },
+        'session_config': {
+            'session_expiration_time': 60,
+            'carry_over_slots_to_new_session': True,
+        }
+    }
+
+    for row in data:
+        intent = row[0]
+        if intent not in domain_data['intents']:
+            domain_data['intents'].append(intent)
+
+    with open('domain.yml', 'w') as file:
+        yaml.dump(domain_data, file, default_flow_style=False)
+
+
+# ========================= MAIN DATA INSERTION =========================
 
 def data_insert_from_api():
-    # New API endpoints from Strapi CMS
+    print("=" * 60)
+    print("Starting data fetch from APIs...")
+    print("=" * 60)
+
+    # ---- API Endpoints ----
     about_us_url = f"{BASE_URL}/api/about-us?populate=deep"
     our_mission_url = f"{BASE_URL}/api/our-mission"
-    customer_support_url = f"{BASE_URL}/api/customer-support-training"
-    award_url = f"{BASE_URL}/api/award?populate=deep"
-    
-    # Services endpoints
+    home_url = f"{BASE_URL}/api/home?populate=deep"
+    contact_url = f"{BASE_URL}/api/contact?populate[contactHeader][populate]=*&populate[officeLocation][populate]=*"
+    job_circular_url = f"{EBS_BASE_URL}/api/v1/job-circulars"
+
     services_endpoints = {
         "AI-Driven Cybersecurity": f"{BASE_URL}/api/ai-driven-cybersecurity-service",
         "API Integration": f"{BASE_URL}/api/api-integration-solution",
@@ -270,594 +329,569 @@ def data_insert_from_api():
         "Software Development": f"{BASE_URL}/api/customized-software-development",
         "DevOps Service": f"{BASE_URL}/api/dev-ops-service",
         "ETL & Data Warehouse": f"{BASE_URL}/api/etl-and-data-warehouse",
-        "Managed Service": f"{BASE_URL}/api/managed-service?populate=deep",
+        "Managed Service": f"{BASE_URL}/api/managed-service?populate[imageHeader][populate]=headerImage&populate[servicesCards][populate]=logo&populate[flagshipStories][populate][titleDesc][populate]=*&populate[flagshipStories][populate][storiesGrids][populate]=image&populate[imageConclusion][populate]=image",
         "Record Digitization": f"{BASE_URL}/api/record-digitization-service",
         "Tech Support": f"{BASE_URL}/api/tech-support-service"
     }
-    
-    # Products endpoints
+
     products_endpoints = {
         "EBS": f"{BASE_URL}/api/p-ebs-enterprise-business-solution",
         "Digital Corporate Banking": f"{BASE_URL}/api/p-digital-corpo-banking",
-        "GIS Collateral Databank": f"{BASE_URL}/api/p-gis-based-collateral-databank?populate=deep",
+        "GIS Collateral Databank": f"{BASE_URL}/api/p-gis-based-collateral-databank?populate[0]=whyBankCards.icon&populate[1]=keyValueCards.logo&populate[2]=techModules.icon&populate[3]=headerImage&populate[4]=titleDesc&populate[5]=whyBankTitleDesc&populate[6]=howWorksPoints&populate[7]=howWorksImage.image",
         "InsightDB": f"{BASE_URL}/api/p-insightdb",
         "OSSP": f"{BASE_URL}/api/p-ossp",
         "QueuePro": f"{BASE_URL}/api/p-queue-pro",
         "Smart Delivery Platform": f"{BASE_URL}/api/p-smart-delivery-platform",
-        "Visitor Management System": f"{BASE_URL}/api/p-visitor-management-system?populate=deep"
+        "Visitor Management": f"{BASE_URL}/api/p-visitor-management-system?populate[0]=features.icon&populate[1]=headerImage&populate[2]=productLogo&populate[3]=titleDesc&populate[4]=howWorksCards&populate[5]=howWorksImage.image&populate[6]=whyCard&populate[7]=image"
     }
-    
-    # Career endpoints
-    career_newsrooms_url = f"{BASE_URL}/api/career-newsrooms?populate=*"
-    career_perks_url = f"{BASE_URL}/api/career-perk-and-benefit"
-    hiring_process_url = f"{BASE_URL}/api/c-hiring-process"
-    internship_url = f"{BASE_URL}/api/c-internship-header?populate=deep"
-    life_at_ba_url = f"{BASE_URL}/api/c-life-at-business-auto?populate=deep"
-    voice_story_url = f"{BASE_URL}/api/c-voice-and-story"
-    job_opening_url = f"{BASE_URL}/api/job-opening-header?populate=deep"
-    our_culture_url = f"{BASE_URL}/api/our-culture"
-    job_circular_url = f"{EBS_BASE_URL}/api/v1/job-circulars"
-    job_locations_url = f"{EBS_BASE_URL}/api/v1/locations"
-    
-    # Contact endpoint
-    contact_url = f"{BASE_URL}/api/contact?populate=*"
-    
-    # Clients & Partners
-    clients_page_url = f"{BASE_URL}/api/clinets-page"
-    client_feedback_url = f"{BASE_URL}/api/client-feedback?populate=deep"
-    
-    # Newsroom
-    newsroom_url = f"{BASE_URL}/api/newsrooms?pagination[page]=1&pagination[pageSize]=10&sort[0]=publishedAt:desc&populate=deep"
-    
-    # Skill Development  
-    skill_dev_url = f"{BASE_URL}/api/skill-dev?populate=deep"
-    
-    # Make API requests with error handling
-    try:
-        about_us_response = api_request(about_us_url)
-    except Exception as e:
-        print(f"Failed to fetch about-us: {e}")
-        about_us_response = None
-    
-    try:
-        our_mission_response = api_request(our_mission_url)
-    except Exception as e:
-        print(f"Failed to fetch our-mission: {e}")
-        our_mission_response = None
-    
-    try:
-        contact_response = api_request(contact_url)
-    except Exception as e:
-        print(f"Failed to fetch contact: {e}")
-        contact_response = None
-    
-    try:
-        clients_page_response = api_request(clients_page_url)
-    except Exception as e:
-        print(f"Failed to fetch clients-page: {e}")
-        clients_page_response = None
-    
-    try:
-        job_circular_response = api_request(job_circular_url)
-    except Exception as e:
-        print(f"Failed to fetch job-circulars: {e}")
-        job_circular_response = None
-    
-    try:
-        career_newsrooms_response = api_request(career_newsrooms_url)
-    except Exception as e:
-        print(f"Failed to fetch career-newsrooms: {e}")
-        career_newsrooms_response = None
-    
-    # Fetch services data
-    services_responses = {}
-    for service_name, service_url in services_endpoints.items():
-        try:
-            services_responses[service_name] = api_request(service_url)
-        except Exception as e:
-            print(f"Failed to fetch {service_name}: {e}")
-    
-    # Fetch products data
-    products_responses = {}
-    for product_name, product_url in products_endpoints.items():
-        try:
-            products_responses[product_name] = api_request(product_url)
-        except Exception as e:
-            print(f"Failed to fetch {product_name}: {e}")
-    
-    # Check status codes
-    required_responses = [
-        about_us_response,
-        our_mission_response,
-        contact_response,
-        job_circular_response,
-        career_newsrooms_response
-    ]
-    
-    # Filter out None responses and check remaining ones
-    valid_responses = [r for r in required_responses if r is not None]
-    all_success = all(r.status_code == 200 for r in valid_responses)
-    
-    if not all_success:
-        print("Not all API responses are successful (200)")
-        print("Warning: Some APIs failed, but continuing with available data...")
 
-    print("Processing available data...")
-    
-    # Initialize database
+    career_endpoints = {
+        "Hiring Process": f"{BASE_URL}/api/c-hiring-process",
+        "Perks & Benefits": f"{BASE_URL}/api/career-perk-and-benefit",
+        "Our Culture": f"{BASE_URL}/api/our-culture",
+    }
+
+    # ---- Fetch all data ----
+    about_data = fetch_api_safe(about_us_url, "about-us")
+    mission_data = fetch_api_safe(our_mission_url, "our-mission")
+    home_data = fetch_api_safe(home_url, "home")
+    contact_data = fetch_api_safe(contact_url, "contact")
+    job_circular_data = fetch_api_safe(job_circular_url, "job-circulars")
+
+    services_data = {}
+    for name, url in services_endpoints.items():
+        services_data[name] = fetch_api_safe(url, name)
+
+    products_data = {}
+    for name, url in products_endpoints.items():
+        products_data[name] = fetch_api_safe(url, name)
+
+    career_data = {}
+    for name, url in career_endpoints.items():
+        career_data[name] = fetch_api_safe(url, name)
+
+    # ---- Init database ----
     db = sqlite3.connect(DB_CONFIG)
     cursor = db.cursor()
     try:
-        # Clear existing data
-        delete_query = "DELETE FROM nlu_training_data"
-        cursor.execute(delete_query)
-        reset_query = "UPDATE SQLITE_SEQUENCE SET seq = 0 WHERE name = 'nlu_training_data'"
-        cursor.execute(reset_query)
+        cursor.execute("DELETE FROM nlu_training_data")
+        cursor.execute("UPDATE SQLITE_SEQUENCE SET seq = 0 WHERE name = 'nlu_training_data'")
         db.commit()
     except sqlite3.Error as e:
-        print(f"An error occurred: {e}")
+        print(f"DB init error: {e}")
         db.rollback()
 
-    # Define navigation suggestions
-    End_Suggestions_raw = ["Career", "Contact Us", "About Us", "Products", "Services"]
-    End_Suggestions = json.dumps(End_Suggestions_raw)
+    # Navigation suggestions
+    End_Suggestions = json.dumps(["Career", "Contact Us", "About Us", "Products", "Services"])
     Home_Suggestions = json.dumps(['Home'])
-    
     insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?, ?)"
-    
+
     # ========================= ABOUT US SECTION =========================
     try:
-        about_sections = {
-            "About Us": []
-        }
-        
-        # Add core about sections
-        if about_us_response and about_us_response.status_code == 200:
-            about_data = about_us_response.json()
-            if about_data and 'data' in about_data:
-                data_keys = about_data['data'].get('attributes', {})
-                if 'description' in data_keys:
-                    about_sections["About Us"].append("Overview")
-                if 'clientSection' in data_keys and data_keys['clientSection']:
-                    about_sections["About Us"].append("Clients")
-                if 'awardImage' in data_keys:
-                    about_sections["About Us"].append("Awards")
-        
-        # Add Our Mission
-        if our_mission_response and our_mission_response.status_code == 200:
-            our_mission_data = our_mission_response.json()
-            if our_mission_data and 'data' in our_mission_data:
-                about_sections["About Us"].append("Our Mission")
-        
-        # Add Technology and R&D (keeping from old structure)
-        about_sections["About Us"].extend(["Technology", "R&D"])
-        
-        # Insert About Us main intent
-        about_suggestions = json.dumps(about_sections["About Us"])
-        about_text = '\n\n'.join(about_sections["About Us"])
-        cursor.execute(insert_query, ("About Us", about_text, about_suggestions))
-        
-        # Insert individual about sections
-        if about_us_response and about_us_response.status_code == 200:
-            about_data = about_us_response.json()
-            if about_data and 'data' in about_data:
-                attributes = about_data['data'].get('attributes', {})
-                
-                # Overview/Description
-                if 'description' in attributes:
-                    description = remove_html_tags(attributes['description'])
-                    cursor.execute(insert_query, ("Overview", description, Home_Suggestions))
-        
-        # Our Mission
-        if our_mission_response and our_mission_response.status_code == 200:
-            our_mission_data = our_mission_response.json()
-            if our_mission_data and 'data' in our_mission_data:
-                mission_attrs = our_mission_data['data'].get('attributes', {})
+        about_sections = []
+        d = safe_get(about_data, 'data')
+
+        # Extract sub-sections from about-us API
+        if d:
+            our_story = safe_get(d, 'ourStory')
+            if our_story:
+                story_title = safe_get(our_story, 'title', default='')
+                story_subtitle = safe_get(our_story, 'subtitle', default='')
+                story_desc = safe_get(our_story, 'description', default='')
+                story_text = ""
+                if story_title:
+                    story_text += story_title
+                if story_subtitle:
+                    story_text += f"\n{story_subtitle}"
+                if story_desc:
+                    desc_text = extract_rich_text(story_desc) if isinstance(story_desc, list) else remove_html_tags(str(story_desc))
+                    story_text += f"\n\n{desc_text}"
+                if story_text.strip():
+                    about_sections.append("Our Story")
+                    cursor.execute(insert_query, ("Our Story", story_text.strip(), End_Suggestions))
+
+            shaping = safe_get(d, 'shapingFuture')
+            if shaping:
+                shaping_title = safe_get(shaping, 'title', default='')
+                shaping_subtitle = safe_get(shaping, 'subtitle', default='')
+                shaping_desc = safe_get(shaping, 'description', default='')
+                shaping_text = ""
+                if shaping_title:
+                    shaping_text += shaping_title
+                if shaping_subtitle:
+                    shaping_text += f"\n{shaping_subtitle}"
+                if shaping_desc:
+                    desc_text = extract_rich_text(shaping_desc) if isinstance(shaping_desc, list) else remove_html_tags(str(shaping_desc))
+                    shaping_text += f"\n\n{desc_text}"
+                if shaping_text.strip():
+                    about_sections.append("Shaping the Future")
+                    cursor.execute(insert_query, ("Shaping the Future", shaping_text.strip(), End_Suggestions))
+
+            our_people = safe_get(d, 'ourPeople')
+            if our_people:
+                people_title = safe_get(our_people, 'title', default='')
+                people_subtitle = safe_get(our_people, 'subtitle', default='')
+                people_desc = safe_get(our_people, 'description', default='')
+                people_text = ""
+                if people_title:
+                    people_text += people_title
+                if people_subtitle:
+                    people_text += f"\n{people_subtitle}"
+                if people_desc:
+                    desc_text = extract_rich_text(people_desc) if isinstance(people_desc, list) else remove_html_tags(str(people_desc))
+                    people_text += f"\n\n{desc_text}"
+                if people_text.strip():
+                    about_sections.append("Our People")
+                    cursor.execute(insert_query, ("Our People", people_text.strip(), End_Suggestions))
+
+        # Extract from our-mission API
+        md = safe_get(mission_data, 'data')
+        if md:
+            mission_info = safe_get(md, 'ourMission')
+            if mission_info:
+                m_title = safe_get(mission_info, 'title', default='')
+                m_subtitle = safe_get(mission_info, 'subtitle', default='')
+                m_desc = safe_get(mission_info, 'description', default='')
                 mission_text = ""
-                if 'title' in mission_attrs:
-                    mission_text += f"{mission_attrs['title']}\n\n"
-                if 'description' in mission_attrs:
-                    mission_text += remove_html_tags(mission_attrs['description'])
-                if mission_text:
-                    cursor.execute(insert_query, ("Our Mission", mission_text, Home_Suggestions))
-        
-        # Placeholder for Technology and R&D (you can populate with specific API data if available)
-        cursor.execute(insert_query, ("Technology", "Business Automation Ltd. leverages cutting-edge technology to deliver innovative IT solutions. Our technology stack includes modern frameworks, cloud infrastructure, and advanced tools to serve our clients efficiently.", Home_Suggestions))
-        cursor.execute(insert_query, ("R&D", "Research and Development at Business Automation Ltd. focuses on innovation and continuous improvement. We invest in exploring new technologies and methodologies to stay ahead in the IT industry.", Home_Suggestions))
-        
+                if m_title:
+                    mission_text += m_title
+                if m_subtitle:
+                    mission_text += f"\n{m_subtitle}"
+                if m_desc:
+                    desc_text = extract_rich_text(m_desc) if isinstance(m_desc, list) else remove_html_tags(str(m_desc))
+                    mission_text += f"\n\n{desc_text}"
+                # Add mission cards
+                mission_cards = safe_get(md, 'missionCards', default=[])
+                if isinstance(mission_cards, list):
+                    for card in mission_cards:
+                        card_title = safe_get(card, 'title', default='')
+                        card_desc = safe_get(card, 'description', default='')
+                        if card_title:
+                            card_text = extract_rich_text(card_desc) if isinstance(card_desc, list) else remove_html_tags(str(card_desc))
+                            mission_text += f"\n\n{card_title}: {card_text}"
+                if mission_text.strip():
+                    about_sections.append("Our Mission")
+                    cursor.execute(insert_query, ("Our Mission", mission_text.strip(), End_Suggestions))
+
+            # Awards & Honors
+            honors = safe_get(md, 'honorsInspire')
+            if honors:
+                h_title = safe_get(honors, 'title', default='')
+                h_subtitle = safe_get(honors, 'subtitle', default='')
+                h_desc = safe_get(honors, 'description', default='')
+                honors_text = ""
+                if h_title:
+                    honors_text += h_title
+                if h_subtitle:
+                    honors_text += f"\n{h_subtitle}"
+                if h_desc:
+                    desc_text = extract_rich_text(h_desc) if isinstance(h_desc, list) else remove_html_tags(str(h_desc))
+                    honors_text += f"\n\n{desc_text}"
+                if honors_text.strip():
+                    about_sections.append("Awards & Honors")
+                    cursor.execute(insert_query, ("Awards & Honors", honors_text.strip(), End_Suggestions))
+
+        # Insert About Us main entry
+        if about_sections:
+            about_text = '\n\n'.join(about_sections)
+            about_suggestions = json.dumps(about_sections)
+            cursor.execute(insert_query, ("About Us", about_text, about_suggestions))
+        else:
+            about_sections = ["Our Story", "Our Mission"]
+            cursor.execute(insert_query, ("About Us", '\n\n'.join(about_sections), json.dumps(about_sections)))
+
         db.commit()
-        print("About Us section data inserted successfully")
+        print(f"[OK] About Us: {len(about_sections)} sub-sections")
     except Exception as e:
-        print(f"Error inserting About Us data: {e}")
+        print(f"[ERROR] About Us: {e}")
         db.rollback()
-    
-    # ========================= END ABOUT US SECTION =========================
-    
+
     # ========================= CLIENTS SECTION =========================
     try:
-        client_categories = {
-            "Clients": []
-        }
-        
-        # Extract client categories from the response
-        if clients_page_response and clients_page_response.status_code == 200:
-            clients_data = clients_page_response.json()
-            if clients_data and 'data' in clients_data:
-                attributes = clients_data['data'].get('attributes', {})
-        
-        # Default client categories
-        client_categories["Clients"] = [
-            "Government Clients",
-            "Bank & Financial Institute Clients",
-            "Telecom Clients",
-            "Health Care Clients",
-            "Others Clients"
-        ]
-        
-        # Insert Clients main intent
-        clients_suggestions = json.dumps(client_categories["Clients"])
-        clients_text = '\n\n'.join(client_categories["Clients"])
-        cursor.execute(insert_query, ("Clients", clients_text, clients_suggestions))
-        
-        # Insert placeholder data for each client category
-        # Note: You may need to populate this with actual client data from your CMS
-        client_categories_data = {
-            "Government Clients": "Ministry of Information\n\nMinistry of Finance\n\nBangladesh Computer Council\n\nAccess to Information Programme",
-            "Bank & Financial Institute Clients": "Dutch-Bangla Bank Limited\n\nPrime Bank Limited\n\nJamuna Bank Limited\n\nUnited Commercial Bank Limited\n\nSonali Bank Limited",
-            "Telecom Clients": "Grameenphone Ltd\n\nBanglalink Digital Communications Ltd\n\nRobi Axiata Limited",
-            "Health Care Clients": "Square Hospitals Ltd\n\nUnited Hospital\n\nApollo Hospitals Dhaka\n\nLabAid Specialized Hospital",
-            "Others Clients": "City Group\n\nSquare Pharmaceuticals Ltd\n\nACI Limited\n\nBRAC"
-        }
-        
-        for category, clients_list in client_categories_data.items():
-            cursor.execute(insert_query, (category, clients_list, Home_Suggestions))
-        
+        client_names = []
+        hd = safe_get(home_data, 'data')
+        if hd:
+            clients_images = safe_get(hd, 'clientsImages', default={})
+            images = safe_get(clients_images, 'images', default=[])
+            if isinstance(images, list):
+                for img in images:
+                    name = safe_get(img, 'name', default='')
+                    if name:
+                        clean_name = name.replace('.webp', '').replace('.png', '').replace('.jpg', '')
+                        clean_name = clean_name.replace('-', ' ').replace('_', ' ').strip()
+                        if clean_name:
+                            client_names.append(clean_name)
+
+        if client_names:
+            govt_clients = []
+            bank_clients = []
+            intl_clients = []
+            other_clients = []
+
+            govt_keywords = ['ministry', 'board', 'council', 'rajuk', 'bida', 'a2i', 'desco', 'btrc']
+            bank_keywords = ['bank', 'idlc', 'ific', 'scb', 'dbbl', 'mtb']
+            intl_keywords = ['world bank', 'undp', 'jika', 'ifc', 'gain', 'british council']
+
+            for name in client_names:
+                name_lower = name.lower()
+                if any(kw in name_lower for kw in intl_keywords):
+                    intl_clients.append(name)
+                elif any(kw in name_lower for kw in govt_keywords):
+                    govt_clients.append(name)
+                elif any(kw in name_lower for kw in bank_keywords):
+                    bank_clients.append(name)
+                else:
+                    other_clients.append(name)
+
+            categories = {}
+            if govt_clients:
+                categories["Government Clients"] = govt_clients
+            if bank_clients:
+                categories["Bank & Financial Clients"] = bank_clients
+            if intl_clients:
+                categories["International Partners"] = intl_clients
+            if other_clients:
+                categories["Other Clients"] = other_clients
+
+            cat_names = list(categories.keys())
+            cursor.execute(insert_query, ("Clients", '\n\n'.join(cat_names), json.dumps(cat_names)))
+
+            for cat_name, members in categories.items():
+                cursor.execute(insert_query, (cat_name, '\n\n'.join(members), Home_Suggestions))
+        else:
+            cat_names = ["Government Clients", "Bank & Financial Clients", "International Partners"]
+            cursor.execute(insert_query, ("Clients", '\n\n'.join(cat_names), json.dumps(cat_names)))
+            cursor.execute(insert_query, ("Government Clients", "Bangladesh Government Agencies and Ministries", Home_Suggestions))
+            cursor.execute(insert_query, ("Bank & Financial Clients", "Leading Banks and Financial Institutions", Home_Suggestions))
+            cursor.execute(insert_query, ("International Partners", "International Development Organizations", Home_Suggestions))
+
         db.commit()
-        print("Clients section data inserted successfully")
+        print(f"[OK] Clients: {len(client_names)} clients categorized")
     except Exception as e:
-        print(f"Error inserting Clients data: {e}")
+        print(f"[ERROR] Clients: {e}")
         db.rollback()
-    
-    # ========================= END CLIENTS SECTION =========================
-    
+
     # ========================= CAREER SECTION =========================
     try:
-        career_info = {
-            "career": []
-        }
-        
+        career_options = []
         job_info_grouped = defaultdict(list)
-        carerr_list = []
-        
+
         # Process job circulars from external API
-        if job_circular_response and job_circular_response.status_code == 200:
-            job_data = job_circular_response.json()
-            if job_data and 'data' in job_data:
-                for job in job_data['data']:
-                    circular_type = job.get('circular_type', 'job_circular')
-                    job_title = job.get('job_title', '')
-                    url = job.get('url', '#')
-                    job_context = job.get('job_context', '')
-                    
-                    # Append job info
-                    job_info_grouped[circular_type].append(
-                        f"<a href='{url}'>{job_title}</a>\n\n{job_context}"
-                    )
-                    
-                    if circular_type not in carerr_list:
-                        carerr_list.append(circular_type)
-                        career_info["career"].append(circular_type)
-        
-        # Ensure both job_circular and internship are present
-        if 'job_circular' not in carerr_list:
+        if job_circular_data and 'data' in job_circular_data:
+            for job in job_circular_data['data']:
+                circular_type = job.get('circular_type', 'job_circular')
+                job_title = job.get('job_title', '')
+                url = job.get('url', '#')
+                job_context = job.get('job_context', '')
+                job_info_grouped[circular_type].append(
+                    f"<a href='{url}'>{job_title}</a>\n\n{job_context}"
+                )
+
+        # Ensure both types exist
+        if 'job_circular' not in job_info_grouped:
             job_info_grouped["job_circular"].append('NAN')
-            career_info["career"].append('job_circular')
-        
-        if 'internship' not in carerr_list:
+        if 'internship' not in job_info_grouped:
             job_info_grouped["internship"].append('NAN')
-            career_info["career"].append('internship')
-        
-        # Insert Career main intent
-        career_suggestions = json.dumps(career_info["career"])
-        career_text = '\n\n'.join(career_info["career"])
-        cursor.execute(insert_query, ("Career", career_text, career_suggestions))
-        
-        # Insert job circular and internship data
+
+        career_options.extend(["job_circular", "internship"])
+
+        # Insert job/internship data
         for circular_type, job_list in job_info_grouped.items():
-            job_list_json = json.dumps(job_list)
-            cursor.execute(insert_query, (circular_type, job_list_json, Home_Suggestions))
-        
-        # Insert Subscribe Job Announcement
+            cursor.execute(insert_query, (circular_type, json.dumps(job_list), Home_Suggestions))
+
+        # Hiring Process
+        hp_data = career_data.get("Hiring Process")
+        if hp_data:
+            hp_d = safe_get(hp_data, 'data')
+            cards = safe_get(hp_d, 'hiringProcessCards', default=[])
+            if isinstance(cards, list) and cards:
+                hp_text_parts = []
+                for card in cards:
+                    title = safe_get(card, 'title', default='')
+                    desc = safe_get(card, 'description', default='')
+                    if title and desc:
+                        hp_text_parts.append(f"{title}: {desc}")
+                if hp_text_parts:
+                    career_options.append("Hiring Process")
+                    cursor.execute(insert_query, ("Hiring Process", '\n\n'.join(hp_text_parts), End_Suggestions))
+
+        # Perks & Benefits
+        pb_data = career_data.get("Perks & Benefits")
+        if pb_data:
+            pb_d = safe_get(pb_data, 'data')
+            working_at = safe_get(pb_d, 'workingAt')
+            working_cards = safe_get(pb_d, 'workingAtCards', default=[])
+            pb_text = ""
+            if working_at:
+                wa_title = safe_get(working_at, 'title', default='')
+                wa_desc = safe_get(working_at, 'richDesc', default='')
+                if wa_title:
+                    pb_text += wa_title
+                if wa_desc:
+                    pb_text += f"\n\n{extract_rich_text(wa_desc)}"
+            if isinstance(working_cards, list):
+                for card in working_cards:
+                    card_desc = safe_get(card, 'description', default='')
+                    if card_desc:
+                        pb_text += f"\n\n- {extract_rich_text(card_desc)}"
+            if pb_text.strip():
+                career_options.append("Perks & Benefits")
+                cursor.execute(insert_query, ("Perks & Benefits", pb_text.strip(), End_Suggestions))
+
+        # Our Culture
+        oc_data = career_data.get("Our Culture")
+        if oc_data:
+            oc_d = safe_get(oc_data, 'data')
+            culture_section = safe_get(oc_d, 'ourCulture')
+            culture_cards = safe_get(oc_d, 'cultureCards', default=[])
+            core_values = safe_get(oc_d, 'ourCoreValues', default=[])
+            oc_text = ""
+            if culture_section:
+                oc_title = safe_get(culture_section, 'title', default='')
+                oc_desc = safe_get(culture_section, 'richDesc', default='')
+                if oc_title:
+                    oc_text += oc_title
+                if oc_desc:
+                    oc_text += f"\n\n{extract_rich_text(oc_desc)}"
+            if isinstance(culture_cards, list):
+                for card in culture_cards:
+                    card_title = safe_get(card, 'title', default='')
+                    card_desc = safe_get(card, 'description', default='')
+                    if card_title:
+                        oc_text += f"\n\n{card_title}: {card_desc}"
+            if isinstance(core_values, list):
+                oc_text += "\n\nCore Values:"
+                for val in core_values:
+                    v_title = safe_get(val, 'title', default='')
+                    v_desc = safe_get(val, 'description', default='')
+                    if v_title:
+                        oc_text += f"\n- {v_title}: {v_desc}"
+            if oc_text.strip():
+                career_options.append("Our Culture")
+                cursor.execute(insert_query, ("Our Culture", oc_text.strip(), End_Suggestions))
+
+        # Career main entry
+        career_text = '\n\n'.join(career_options)
+        career_suggestions = json.dumps(career_options)
+        cursor.execute(insert_query, ("Career", career_text, career_suggestions))
+
+        # Subscribe Job Announcement
         subscribe_text = "<a href='https://ba-systems.com/career#baSubscribeModal'>Subscribe Job Announcement</a>"
         cursor.execute(insert_query, ("Subscribe Job Announcement", subscribe_text, Home_Suggestions))
-        
+
         db.commit()
-        print("Career section data inserted successfully")
+        print(f"[OK] Career: {len(career_options)} sub-options")
     except Exception as e:
-        print(f"Error inserting Career data: {e}")
+        print(f"[ERROR] Career: {e}")
         db.rollback()
-    
-    # ========================= END CAREER SECTION =========================
-    
+
     # ========================= CONTACT SECTION =========================
     try:
-        office_dict = {"Contact us": []}
-        dhaka_office = {"Dhaka Office": []}
-        office_contact_dict = {}
-        
-        if contact_response and contact_response.status_code == 200:
-            contact_data = contact_response.json()
-            
-            if contact_data and 'data' in contact_data:
-                attributes = contact_data['data'].get('attributes', {})
-                locations = attributes.get('locations', [])
-                
-                for location in locations:
-                    office_name = location.get('location', '').strip()
-                    phone = location.get('phone', '')
-                    email = location.get('email', '')
-                    address = location.get('address', '')
-                    whatsapp = location.get('whatsapp', phone)
-                    
-                    # Filter offices for main contact list
-                    excluded_offices = ['Anywhere in Bangladesh', 'Virtual', 'Mirpur-DOHS', 
-                                       'Ashkona, Dakshinkhan', 'Bijoy nagor', 
-                                       'Call Center, Uttara Dhaka, Bangladesh']
-                    
-                    if office_name and office_name not in excluded_offices:
-                        office_dict["Contact us"].append(office_name)
-                    
-                    # Filter offices for Dhaka Office
-                    dhaka_excluded = ['Anywhere in Bangladesh', 'Virtual', 
-                                     'Corporate Office, karwan Bazar', 'Rajshahi Office', 
-                                     'Hi-Tech City, kaliakair,Gazipur']
-                    
-                    if office_name and office_name not in dhaka_excluded:
-                        dhaka_office["Dhaka Office"].append(office_name)
-                    
-                    # Store contact details for each office
-                    if office_name:
-                        contact_info = []
-                        if phone:
-                            contact_info.append(f"Phone: {phone}")
-                        if whatsapp:
-                            contact_info.append(f"WhatsApp: {whatsapp}")
-                        if email:
-                            contact_info.append(f"Email: {email}")
+        office_names = []
+        office_details = {}
+
+        if contact_data:
+            cd = safe_get(contact_data, 'data')
+            locations = safe_get(cd, 'officeLocation', default=[])
+
+            if isinstance(locations, list):
+                for loc in locations:
+                    name = safe_get(loc, 'name', default='').strip().replace('\n', '')
+                    address = safe_get(loc, 'location', default='')
+                    phone = safe_get(loc, 'phone', default='')
+                    email = safe_get(loc, 'email', default='')
+                    whatsapp = safe_get(loc, 'whatsAppNumber', default='')
+
+                    if name:
+                        office_names.append(name)
+                        details = []
                         if address:
-                            contact_info.append(f"Address: {remove_html_tags(address)}")
-                        
-                        office_contact_dict[office_name] = contact_info
-        
-        # Insert Dhaka Office
-        if dhaka_office["Dhaka Office"]:
-            dhaka_office_text = '\n\n'.join(dhaka_office["Dhaka Office"])
-            dhaka_office_suggestions = json.dumps(dhaka_office["Dhaka Office"])
-            cursor.execute(insert_query, ("Dhaka Office", dhaka_office_text, dhaka_office_suggestions))
-        
-        # Insert Contact Us
-        if office_dict["Contact us"]:
-            contact_us_text = '\n\n'.join(office_dict["Contact us"])
-            office_dict["Contact us"].extend(['Dhaka Office', 'Home'])
-            contact_us_suggestions = json.dumps(office_dict["Contact us"])
-            cursor.execute(insert_query, ("Contact Us", contact_us_text, contact_us_suggestions))
-        
-        # Insert individual office contact details
-        for office_name, contact_info in office_contact_dict.items():
-            contact_text = '\n\n'.join(contact_info)
-            cursor.execute(insert_query, (office_name.strip(), contact_text, Home_Suggestions))
-        
+                            details.append(f"Address: {address}")
+                        if phone:
+                            details.append(f"Phone: {phone}")
+                        if email:
+                            details.append(f"Email: {email}")
+                        if whatsapp:
+                            details.append(f"WhatsApp: {whatsapp}")
+                        office_details[name] = '\n\n'.join(details)
+
+        if office_names:
+            contact_text = '\n\n'.join(office_names)
+            contact_sugg = office_names + ['Home']
+            cursor.execute(insert_query, ("Contact Us", contact_text, json.dumps(contact_sugg)))
+
+            for office_name, details in office_details.items():
+                cursor.execute(insert_query, (office_name, details, End_Suggestions))
+        else:
+            cursor.execute(insert_query, ("Contact Us",
+                "Business Office\n\nInnovation & Operational Hub\n\nSoftware Development Unit\n\nAssembling & Manufacturing Unit\n\nCorporate Office",
+                json.dumps(["Business Office", "Innovation & Operational Hub", "Software Development Unit",
+                             "Assembling & Manufacturing Unit", "Corporate Office", "Home"])))
+
         db.commit()
-        print("Contact section data inserted successfully")
+        print(f"[OK] Contact: {len(office_names)} offices")
     except Exception as e:
-        print(f"Error inserting Contact data: {e}")
+        print(f"[ERROR] Contact: {e}")
         db.rollback()
-    
-    # ========================= END CONTACT SECTION =========================
-    
+
     # ========================= PRODUCTS SECTION =========================
     try:
-        product_list = {"Products": []}
-        product_features = {}
-        
-        # Process products from Strapi API
-        for product_name, product_response in products_responses.items():
-            if product_response and product_response.status_code == 200:
-                product_data = product_response.json()
-                
-                if product_data and 'data' in product_data:
-                    product_list["Products"].append(product_name)
-                    
-                    attributes = product_data['data'].get('attributes', {})
-                    
-                    # Extract product description
-                    description = ""
-                    if 'description' in attributes:
-                        description = remove_html_tags(attributes['description'])
-                    elif 'titleDesc' in attributes and isinstance(attributes['titleDesc'], dict):
-                        title_desc = attributes['titleDesc']
-                        if 'description' in title_desc:
-                            description = remove_html_tags(title_desc['description'])
-                    
-                    # Extract features if available
-                    features_list = []
-                    if 'features' in attributes and isinstance(attributes['features'], list):
-                        for feature in attributes['features']:
-                            if isinstance(feature, dict):
-                                feature_title = feature.get('title', '')
-                                feature_desc = feature.get('description', '')
-                                if feature_title:
-                                    features_list.append(feature_title)
-                                    if feature_desc:
-                                        product_features[feature_title] = remove_html_tags(feature_desc)
-                    
-                    # Store the main product info
-                    product_info = description
-                    if features_list:
-                        product_info += "\n\nKey Features:\n" + "\n".join([f"- {f}" for f in features_list])
-                    
-                    product_features[product_name] = product_info
-        
-        # Insert Products main intent
-        if product_list["Products"]:
-            products_suggestions = json.dumps(product_list["Products"])
-            products_text = '\n'.join(product_list["Products"])
-            cursor.execute(insert_query, ("Products", products_text, products_suggestions))
-            
-            # Insert individual product details
-            for product_name, product_desc in product_features.items():
-                if product_desc:
-                    product_suggestions = json.dumps([product_name, 'Home']) if product_name in product_list["Products"] else Home_Suggestions
-                    cursor.execute(insert_query, (product_name, product_desc, product_suggestions))
-            
-            db.commit()
-            print("Products section data inserted successfully")
+        product_names = []
+        product_details_map = {}
+
+        for product_name, pdata in products_data.items():
+            if not pdata:
+                continue
+            pd = safe_get(pdata, 'data')
+            if not pd:
+                continue
+
+            description = ""
+
+            # Structure 1: productHeroSection (EBS, InsightDB)
+            hero = safe_get(pd, 'productHeroSection')
+            if hero:
+                title = safe_get(hero, 'title', default='')
+                subtitle = safe_get(hero, 'subtitle', default='')
+                desc = safe_get(hero, 'description', default='')
+                parts = []
+                if title:
+                    parts.append(title)
+                if subtitle:
+                    parts.append(subtitle)
+                if desc:
+                    parts.append(extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc)))
+                description = '\n\n'.join(parts)
+
+            # Structure 2: Direct description field
+            if not description:
+                desc = safe_get(pd, 'description', default='')
+                if desc:
+                    description = extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc))
+
+            # Structure 3: titleDesc component (GIS, Visitor Management)
+            if not description:
+                td = safe_get(pd, 'titleDesc')
+                if td:
+                    title = safe_get(td, 'title', default='')
+                    desc = safe_get(td, 'description', default='')
+                    parts = []
+                    if title:
+                        parts.append(title)
+                    if desc:
+                        parts.append(extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc)))
+                    description = '\n\n'.join(parts)
+
+            # Structure 4: imageHeader
+            if not description:
+                ih = safe_get(pd, 'imageHeader')
+                if ih:
+                    title = safe_get(ih, 'title', default='')
+                    desc = safe_get(ih, 'description', default='')
+                    if title:
+                        description = title
+                        if desc:
+                            description += f"\n\n{desc}"
+
+            # Add module/feature points (EBS modulePoints)
+            modules = safe_get(pd, 'modulePoints', default=[])
+            if isinstance(modules, list) and modules:
+                module_text = "\n\nKey Modules:"
+                for m in modules:
+                    pts = safe_get(m, 'points', default='')
+                    if pts:
+                        module_text += f"\n- {pts}"
+                description += module_text
+
+            # modulesCards (InsightDB)
+            mod_cards = safe_get(pd, 'modulesCards', default=[])
+            if isinstance(mod_cards, list) and mod_cards:
+                mc_text = "\n\nKey Modules:"
+                for mc in mod_cards:
+                    mc_title = safe_get(mc, 'title', default='')
+                    mc_desc = safe_get(mc, 'description', default='')
+                    if mc_title:
+                        desc_str = extract_rich_text(mc_desc) if isinstance(mc_desc, list) else ''
+                        mc_text += f"\n- {mc_title}: {desc_str}" if desc_str else f"\n- {mc_title}"
+                description += mc_text
+
+            if description and description.strip():
+                product_names.append(product_name)
+                product_details_map[product_name] = description.strip()
+
+        # Insert Products main entry
+        if product_names:
+            cursor.execute(insert_query, ("Products", '\n'.join(product_names), json.dumps(product_names)))
+
+            for pname, pdesc in product_details_map.items():
+                cursor.execute(insert_query, (pname, pdesc, End_Suggestions))
+
+        db.commit()
+        print(f"[OK] Products: {len(product_names)} products")
     except Exception as e:
-        print(f"Error inserting Products data: {e}")
+        print(f"[ERROR] Products: {e}")
         db.rollback()
-    
-    # ========================= END PRODUCTS SECTION =========================
-    
+
     # ========================= SERVICES SECTION =========================
     try:
-        service_list = {"Services": []}
-        service_details = {}
-        
-        # Process services from Strapi API
-        for service_name, service_response in services_responses.items():
-            if service_response and service_response.status_code == 200:
-                service_data = service_response.json()
-                
-                if service_data and 'data' in service_data:
-                    service_list["Services"].append(service_name)
-                    
-                    attributes = service_data['data'].get('attributes', {})
-                    
-                    # Extract service description
-                    description = ""
-                    if 'description' in attributes:
-                        description = remove_html_tags(attributes['description'])
-                    elif 'titleDesc' in attributes and isinstance(attributes['titleDesc'], dict):
-                        title_desc = attributes['titleDesc']
-                        if 'title' in title_desc:
-                            description = title_desc['title'] + "\n\n"
-                        if 'description' in title_desc:
-                            description += remove_html_tags(title_desc['description'])
-                    
-                    service_details[service_name] = description if description else f"We provide comprehensive {service_name} services to meet your business needs."
-        
-        # Insert Services main intent
-        if service_list["Services"]:
-            services_suggestions = json.dumps(service_list["Services"])
-            services_text = '\n\n'.join(service_list["Services"])
-            cursor.execute(insert_query, ("Services", services_text, services_suggestions))
-            
-            # Insert individual service details
-            for service_name, service_desc in service_details.items():
-                cursor.execute(insert_query, (service_name, service_desc, End_Suggestions))
-            
-            db.commit()
-            print("Services section data inserted successfully")
+        service_names = []
+        service_details_map = {}
+
+        for service_name, sdata in services_data.items():
+            if not sdata:
+                continue
+            sd = safe_get(sdata, 'data')
+            if not sd:
+                continue
+
+            description = ""
+
+            # Primary: description field directly on data
+            desc = safe_get(sd, 'description', default='')
+            if desc:
+                description = extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc))
+
+            # Also get header info
+            ih = safe_get(sd, 'imageHeader')
+            if ih:
+                title = safe_get(ih, 'title', default='')
+                subtitle = safe_get(ih, 'description', default='')
+                header = ""
+                if title:
+                    header = title
+                if subtitle:
+                    header += f"\n{subtitle}"
+                if header and description:
+                    description = f"{header}\n\n{description}"
+                elif header:
+                    description = header
+
+            if description and description.strip():
+                service_names.append(service_name)
+                service_details_map[service_name] = description.strip()
+
+        # Insert Services main entry
+        if service_names:
+            cursor.execute(insert_query, ("Services", '\n\n'.join(service_names), json.dumps(service_names)))
+
+            for sname, sdesc in service_details_map.items():
+                cursor.execute(insert_query, (sname, sdesc, End_Suggestions))
+
+        db.commit()
+        print(f"[OK] Services: {len(service_names)} services")
     except Exception as e:
-        print(f"Error inserting Services data: {e}")
+        print(f"[ERROR] Services: {e}")
         db.rollback()
-    
-    # ========================= END SERVICES SECTION =========================
-    
-    # Close database connection
+
+    # Close database
     cursor.close()
     db.close()
+    print("=" * 60)
     print("Data upload completed successfully!")
+    print("=" * 60)
 
 
-
-# Function to generate domain.yml file
-def generate_domain():
-    data = fetch_training_data()
-
-    domain_data = {
-        'version': '3.1.0',
-        'intents': [],
-        'actions': ['action_fetch_response','action_fetch_initial_suggestions','Career_response','Circular_response','contact_us_response','contact_details_response','about_us_response','about_us_details_response','Clients_response','Clients_details_response','Products_response','Products_details_response','Services_response','Services_details_response','action_show_remaining_text','action_show_products_des_remaining_text','action_show_remaining_buttons','action_show_remaining_example','Dhaka_Office_response'],
-        'responses': {},
-        'slots': {
-            'response_text_remaining': {
-                'type': 'text',
-                'influence_conversation': False,
-                'mappings': [
-                    {
-                        'type': 'from_intent',
-                        'value': 'remaining_text_here',
-                        'intent': ['see_more','Services_details_response']
-                    }
-                ]
-            },
-            'user_products_slot': {
-                'type': 'text',
-                'influence_conversation': False,
-                'mappings': [
-                    {
-                        'type': 'from_intent',
-                        'value': 'remaining_text_here',  # Set to None to retain the slot value as is
-                        'intent': ['see_more_products_des','action_fetch_response']  # Specify the intents that can trigger this slot
-                    }
-                ]
-            },
-            'remaining_buttons': {
-                'type': 'text',
-                'influence_conversation': False,
-                'mappings': [
-                    {
-                        'type': 'from_intent',
-                        'value': 'remaining_text_here', # Set to None to retain the slot value as is
-                        'intent': ['see_more_buttons','Solutions_response']  # Specify the intents that can trigger this slot
-                    }
-                ]
-            },
-            'back_button': {
-                'type': 'text',
-                'influence_conversation': False,
-                'mappings': [
-                    {
-                        'type': 'from_intent',
-                        'value': 'remaining_text_here', # Set to None to retain the slot value as is
-                        'intent': ['see_more_buttons','Solutions_response']  # Specify the intents that can trigger this slot
-                    }
-                ]
-            },
-            'remaining_example': {
-                'type': 'text',
-                'influence_conversation': False,
-                'mappings': [
-                    {
-                        'type': 'from_intent',
-                        'value': 'remaining_text_here', # Set to None to retain the slot value as is
-                        'intent': ['see_more_example','Solutions_response']  # Specify the intents that can trigger this slot
-                    }
-                ]
-            }
-
-        },
-        'session_config': {
-            # 'initial_action': 'action_fetch_initial_suggestions',
-            'session_expiration_time': 60,  # You can modify the time as needed
-            'carry_over_slots_to_new_session': True,
-              # Automatically send suggestions when a new session starts
-        }
-    }
-    domain_data['intents'].extend(['Home','initial','see_more','see_more_products_des','see_more_buttons','see_more_example','Dhaka Office'])
-    for row in data:
-        intent = row[0]  # Assuming intent is in the first column (index 0)
-        text = row[1]    # Assuming text is in the second column (index 1)
-
-        # Add intent to the domain
-        
-        if intent not in domain_data['intents']:
-            domain_data['intents'].append(intent)
-
-    # Write the domain.yml file
-    with open('domain.yml', 'w') as file:
-        yaml.dump(domain_data, file, default_flow_style=False)
+# ========================= ENTRY POINT =========================
 
 if __name__ == "__main__":
     data_insert_from_api()

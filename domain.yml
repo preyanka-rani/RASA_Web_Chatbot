@@ -2,6 +2,7 @@ actions:
 - action_fetch_response
 - action_fetch_initial_suggestions
 - Career_response
+- Career_details_response
 - Circular_response
 - contact_us_response
 - contact_details_response
@@ -17,7 +18,6 @@ actions:
 - action_show_products_des_remaining_text
 - action_show_remaining_buttons
 - action_show_remaining_example
-- Dhaka_Office_response
 intents:
 - Home
 - initial
@@ -25,21 +25,35 @@ intents:
 - see_more_products_des
 - see_more_buttons
 - see_more_example
-- Dhaka Office
+- Our Story
+- Shaping the Future
+- Our Mission
+- Awards & Honors
 - About Us
-- Technology
-- R&D
 - Clients
 - Government Clients
-- Bank & Financial Institute Clients
-- Telecom Clients
-- Health Care Clients
-- Others Clients
-- Career
+- Bank & Financial Clients
+- International Partners
+- Other Clients
 - job_circular
 - internship
+- Hiring Process
+- Perks & Benefits
+- Our Culture
+- Career
 - Subscribe Job Announcement
+- Contact Us
+- "Business\_Office"
+- Innovation & Operational Hub
+- Software Development Unit
+- Assembling & Manufacturing Unit
+- Corporate Office
 - Products
+- EBS
+- GIS Collateral Databank
+- InsightDB
+- Smart Delivery Platform
+- Visitor Management
 - Services
 - AI-Driven Cybersecurity
 - API Integration
@@ -61,7 +75,7 @@ slots:
     mappings:
     - intent:
       - see_more_buttons
-      - Solutions_response
+      - Services_response
       type: from_intent
       value: remaining_text_here
     type: text
@@ -70,7 +84,7 @@ slots:
     mappings:
     - intent:
       - see_more_buttons
-      - Solutions_response
+      - Services_response
       type: from_intent
       value: remaining_text_here
     type: text
@@ -79,7 +93,7 @@ slots:
     mappings:
     - intent:
       - see_more_example
-      - Solutions_response
+      - Services_response
       type: from_intent
       value: remaining_text_here
     type: text

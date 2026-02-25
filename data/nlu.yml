@@ -15,51 +15,96 @@ nlu:
 - intent: see_more_example
   examples: |
     - see_more_example
-- intent: Dhaka Office
+- intent: initial
   examples: |
-    - Dhaka Office
+    - initial
+- intent: Our Story
+  examples: |
+    - Our Story
+- intent: Shaping the Future
+  examples: |
+    - Shaping the Future
+- intent: Our Mission
+  examples: |
+    - Our Mission
+- intent: Awards & Honors
+  examples: |
+    - Awards & Honors
 - intent: About Us
   examples: |
     - About Us
-- intent: Technology
-  examples: |
-    - Technology
-- intent: R&D
-  examples: |
-    - R&D
 - intent: Clients
   examples: |
     - Clients
 - intent: Government Clients
   examples: |
     - Government Clients
-- intent: Bank & Financial Institute Clients
+- intent: Bank & Financial Clients
   examples: |
-    - Bank & Financial Institute Clients
-- intent: Telecom Clients
+    - Bank & Financial Clients
+- intent: International Partners
   examples: |
-    - Telecom Clients
-- intent: Health Care Clients
+    - International Partners
+- intent: Other Clients
   examples: |
-    - Health Care Clients
-- intent: Others Clients
-  examples: |
-    - Others Clients
-- intent: Career
-  examples: |
-    - Career
+    - Other Clients
 - intent: job_circular
   examples: |
     - job_circular
 - intent: internship
   examples: |
     - internship
+- intent: Hiring Process
+  examples: |
+    - Hiring Process
+- intent: Perks & Benefits
+  examples: |
+    - Perks & Benefits
+- intent: Our Culture
+  examples: |
+    - Our Culture
+- intent: Career
+  examples: |
+    - Career
 - intent: Subscribe Job Announcement
   examples: |
     - Subscribe Job Announcement
+- intent: Contact Us
+  examples: |
+    - Contact Us
+- intent: Business Office
+  examples: |
+    - Business Office
+- intent: Innovation & Operational Hub
+  examples: |
+    - Innovation & Operational Hub
+- intent: Software Development Unit
+  examples: |
+    - Software Development Unit
+- intent: Assembling & Manufacturing Unit
+  examples: |
+    - Assembling & Manufacturing Unit
+- intent: Corporate Office
+  examples: |
+    - Corporate Office
 - intent: Products
   examples: |
     - Products
+- intent: EBS
+  examples: |
+    - EBS
+- intent: GIS Collateral Databank
+  examples: |
+    - GIS Collateral Databank
+- intent: InsightDB
+  examples: |
+    - InsightDB
+- intent: Smart Delivery Platform
+  examples: |
+    - Smart Delivery Platform
+- intent: Visitor Management
+  examples: |
+    - Visitor Management
 - intent: Services
   examples: |
     - Services

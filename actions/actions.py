@@ -69,8 +69,7 @@ class ActionFetchInitialSuggestions(Action):
 
     def run(self, dispatcher: CollectingDispatcher, tracker, domain):
         # Initial suggestions for new users
-        # initial_suggestions = ["Career","Contact Us","About Us", "Products", "Services"] 
-        initial_suggestions = ["Career","Contact Us","About Us","Services"] 
+        initial_suggestions = ["Career","Contact Us","About Us", "Products", "Services"]
 
         # Create buttons for initial suggestions
         buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in initial_suggestions]
@@ -498,6 +497,82 @@ class FetchCircularResponse(Action):
         return []
 
 
+class FetchCareerDetailsResponse(Action):
+    """Handles career sub-sections: Hiring Process, Perks & Benefits, Our Culture"""
+    def name(self):
+        return "Career_details_response"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
+        user_intent = tracker.get_intent_of_latest_message()
+        user_query = tracker.latest_message.get('text')
+        session_id = tracker.sender_id
+        connection = None
+        response_text = ""
+
+        try:
+            connection = sqlite3.connect('ba.db')
+            cursor = connection.cursor()
+            query = "SELECT text, suggestions FROM nlu_training_data WHERE intent = ?"
+            cursor.execute(query, (user_intent,))
+            result = cursor.fetchone()
+
+            if result:
+                response_text, suggestions_json = result
+
+                response_text_list = response_text.split('\n\n')
+                if len(response_text_list) > 5:
+                    response_text_short = '\n\n'.join(response_text_list[:5])
+                    response_text_remaining = '\n\n'.join(response_text_list[5:])
+                else:
+                    response_text_short = response_text
+                    response_text_remaining = None
+
+                dispatcher.utter_message(text=f"{response_text_short}")
+
+                Career_back_buttons = [{"title": "Back", "payload": "/Career"}, {"title": "Home", "payload": "/Home"}]
+                see_more_button = [{"title": "See More", "payload": "/see_more_example"}]
+
+                if response_text_remaining:
+                    see_more_button.extend(Career_back_buttons)
+                    dispatcher.utter_message(text="Need more information? Click below!", buttons=see_more_button)
+                    return [SlotSet("remaining_example", response_text_remaining), SlotSet("back_button", "Career")]
+                else:
+                    dispatcher.utter_message(text="Need to go back or start something new?", buttons=Career_back_buttons)
+            else:
+                dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
+                dispatcher.utter_message(
+                    text="Start something new?",
+                    buttons=[{"title": 'Home', "payload": "/Home"}]
+                )
+
+            conn = None
+            try:
+                conn = get_db_connection()
+                if conn and conn.is_connected():
+                    cursor = conn.cursor()
+                    insert_query = """
+                    INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
+                    VALUES (%s, %s, %s, %s, NOW())
+                    """
+                    cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
+                    conn.commit()
+            except Error as e:
+                print(f"Error while connecting to MySQL: {e}")
+            finally:
+                if conn and conn.is_connected():
+                    cursor.close()
+                    conn.close()
+
+        except sqlite3.Error as err:
+            dispatcher.utter_message(text=f"Error: {err}")
+        finally:
+            if connection:
+                cursor.close()
+                connection.close()
+
+        return []
+
+
 class FetchContactUsResponse(Action):
     def name(self):
         return "contact_us_response"
@@ -580,95 +655,6 @@ class FetchContactUsResponse(Action):
 
         return []
     
-
-class FetchContactUsDhakaOfficeResponse(Action):
-    def name(self):
-        return "Dhaka_Office_response"
-
-    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
-        user_intent = tracker.get_intent_of_latest_message()
-        user_query = tracker.latest_message.get('text')  # Get the latest user query
-        session_id = tracker.sender_id  # This will act as the user session ID
-        connection = None  # Initialize connection to None
-        response_text = ""  # Initialize the response text
-        try:
-            # Connect to the SQLite database
-            connection = sqlite3.connect('ba.db')
-            cursor = connection.cursor()
-            # Fetch the response and suggestions from the 'nlu_training_data' table
-            query = "SELECT text, suggestions FROM nlu_training_data WHERE intent = ?"
-            cursor.execute(query, (user_intent,))
-            result = cursor.fetchone()
-
-            if result:
-                response_text, suggestions_json = result
-                # -----------------------------Back To The Career Suggestions------------------------
-                Contact_back_buttons = [{"title": "Back", "payload": "/Contact Us"},{"title": "Home", "payload": "/Home"}]
-                # -----------------------------Back To The Career Suggestions------------------------
-                # Send suggestions if available
-                if suggestions_json:
-                    suggestions = json.loads(suggestions_json)  # Convert back to list
-                    buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions]
-                    buttons.extend(Contact_back_buttons)
-                    dispatcher.utter_message(text="Select the locations that match your preferences from the options below", buttons=buttons)
-            else:
-                dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
-                dispatcher.utter_message(
-                    text="Start something new?",
-                    buttons = [{"title": 'Home', "payload": f"/Home"}]
-                )   
-            # # Insert into the chatbot_session_info table
-            # insert_query = """
-            # INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-            # VALUES (?, ?, ?, ?, datetime('now'))
-            # """
-            # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-            # connection.commit()
-            conn = None  # Initialize connection to None
-            try:
-                # Connect to the database using the configuration dictionary
-                conn = get_db_connection()
-
-                if conn and conn.is_connected():
-
-
-                    # Create a cursor object
-                    cursor = conn.cursor()
-
-                    # SQL query to insert data
-                    insert_query = """
-                    INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-                    VALUES (%s, %s, %s, %s, NOW())
-                    """
-
-                    # Execute the query
-                    cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-
-                    # Commit the transaction
-                    conn.commit()
-
-
-            except Error as e:
-                print(f"Error while connecting to MySQL: {e}")
-
-            finally:
-                # Close the cursor and connection
-                if conn and conn.is_connected():
-                    cursor.close()
-                    conn.close()
-
-
-        except sqlite3.Error as err:
-            dispatcher.utter_message(text=f"Error: {err}")
-        finally:
-            if connection:
-                cursor.close()
-                connection.close()
-
-        return []
-
-
-
 class FetchContactDetailsResponse(Action):
     def name(self):
         return "contact_details_response"
@@ -692,11 +678,8 @@ class FetchContactDetailsResponse(Action):
             if result:
                 response_text, suggestions_json = result
                 dispatcher.utter_message(text=response_text)
-                # -----------------------------Back To The Career Suggestions------------------------
-                if user_intent in ['Corporate Office, karwan Bazar','Rajshahi Office','Hi-Tech City, kaliakair,Gazipur']:
-                   Contact_back_buttons = [{"title": "Back", "payload": "/Contact Us"}]
-                else:
-                    Contact_back_buttons = [{"title": "Back", "payload": "/Dhaka Office"}]
+                # -----------------------------Back To Contact Us------------------------
+                Contact_back_buttons = [{"title": "Back", "payload": "/Contact Us"}]
                 
                 
                 # -----------------------------Back To The Career Suggestions------------------------
@@ -1574,113 +1557,6 @@ class FetchServicesDetailsResponse(Action):
 
         return []
     
-class FetchSolutionsResponse(Action):
-    def name(self):
-        return "Solutions_response"
-
-    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
-        user_intent = tracker.get_intent_of_latest_message()
-        user_query = tracker.latest_message.get('text')
-        session_id = tracker.sender_id
-        connection = None
-        response_text = ""
-
-        try:
-            # Connect to the SQLite database
-            connection = sqlite3.connect('ba.db')
-            cursor = connection.cursor()
-            query = "SELECT text, suggestions FROM nlu_training_data WHERE intent = ?"
-            cursor.execute(query, (user_intent,))
-            result = cursor.fetchone()
-
-            if result:
-                response_text, suggestions_json = result
-                dispatcher.utter_message(text="We offer the customer-oriented innovative IT solutions and services allowing clients to embrace the technologies that stimulate their companies’ future growth.")
-                
-                Solutions_Back_home_buttons = [
-                    {"title": "Back", "payload": "/Services"},
-                    {"title": "Home", "payload": "/Home"}
-                ]
-
-                # Load and limit suggestions to 5 buttons initially
-                if suggestions_json:
-                    suggestions = json.loads(suggestions_json)
-                    initial_buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions[:5]]
-                    
-                    # Additional "See More" button if there are more than 5 suggestions
-                    if len(suggestions) > 5:
-                        see_more_button = [{"title": "See More", "payload": "/see_more_buttons"}]
-                        initial_buttons.extend(see_more_button)
-                    
-                    initial_buttons.extend(Solutions_Back_home_buttons)
-                    dispatcher.utter_message(text=f"Discover more about {user_intent}", buttons=initial_buttons)
-                
-                # Store additional buttons in a slot if necessary
-                if len(suggestions) > 5:
-                    remaining_buttons = [suggestion for suggestion in suggestions[5:]]
-                    # remaining_buttons.extend(Solutions_Back_home_buttons)
-                    remaining_buttons = ','.join(remaining_buttons)
-                    return [SlotSet("remaining_buttons", remaining_buttons),SlotSet("back_button", 'Services')]
-
-            else:
-                dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
-                dispatcher.utter_message(
-                    text="Start something new?",
-                    buttons = [{"title": 'Home', "payload": f"/Home"}]
-                )   
-
-            # # Insert the session info into the database
-            # insert_query = """
-            # INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-            # VALUES (?, ?, ?, ?, datetime('now'))
-            # """
-            # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-            # connection.commit()
-
-            conn = None  # Initialize connection to None
-            try:
-                # Connect to the database using the configuration dictionary
-                conn = get_db_connection()
-
-                if conn and conn.is_connected():
-
-
-                    # Create a cursor object
-                    cursor = conn.cursor()
-
-                    # SQL query to insert data
-                    insert_query = """
-                    INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-                    VALUES (%s, %s, %s, %s, NOW())
-                    """
-
-                    # Execute the query
-                    cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-
-                    # Commit the transaction
-                    conn.commit()
-
-
-            except Error as e:
-                print(f"Error while connecting to MySQL: {e}")
-
-            finally:
-                # Close the cursor and connection
-                if conn and conn.is_connected():
-                    cursor.close()
-                    conn.close()
-
-
-        except sqlite3.Error as err:
-            dispatcher.utter_message(text=f"Error: {err}")
-        finally:
-            if connection:
-                cursor.close()
-                connection.close()
-
-        return []
-
-
 # Action to handle 'see_more' and show remaining buttons
 class ActionShowRemainingExample(Action):
     def name(self):
@@ -1729,116 +1605,6 @@ class ActionShowRemainingButtons(Action):
             dispatcher.utter_message(text="There are no more options available.")
             return []
         
-
-class FetchServicesDetailsResponse_old(Action):
-    """This class is kept for backwards compatibility - can be removed after testing"""
-    def name(self):
-        return "Solutions_details_response"
-
-    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
-        user_intent = tracker.get_intent_of_latest_message()
-        user_query = tracker.latest_message.get('text')  # Get the latest user query
-        session_id = tracker.sender_id  # This will act as the user session ID
-        connection = None  # Initialize connection to None
-        response_text_short = ""  # Initialize the short response text
-        response_text_remaining = ""
-
-        try:
-            # Connect to the SQLite database
-            connection = sqlite3.connect('ba.db')
-            cursor = connection.cursor()
-            # Fetch the response and suggestions from the 'nlu_training_data' table
-            query = "SELECT text, suggestions FROM nlu_training_data WHERE intent = ?"
-            cursor.execute(query, (user_intent,))
-            result = cursor.fetchone()
-
-            if result:
-                response_text, suggestions_json = result
-                # Split response_text into first 150 characters and the remaining
-                if len(response_text)>200:
-                    response_text_short = response_text[:150]
-                    response_text_remaining = response_text
-                else:
-                    response_text_short = response_text
-                    response_text_remaining = None
-
-                dispatcher.utter_message(text=f"{response_text_short}...")
-                
-                # Check if there's additional text to show
-                if response_text_remaining:
-                    dispatcher.utter_message(
-                        text="Need more information? Click below!",
-                        buttons=[
-                            {"title": "See More", "payload": "/see_more"},
-                            {"title": "Back", "payload": "/Services"},
-                            {"title": "Home", "payload": "/Home"}
-                        ]
-                    )
-                    # Store the remaining response in a slot for retrieval in a new action
-                    return [SlotSet("response_text_remaining", response_text_remaining)]
-                else:
-                    # Only Back and Home buttons if no remaining text
-                    dispatcher.utter_message(
-                        text="Need to go back or start something new?",
-                        buttons=[
-                            {"title": "Back", "payload": "/Services"},
-                            {"title": "Home", "payload": "/Home"}
-                        ]
-                    )
-            else:
-                dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
-                dispatcher.utter_message(
-                    text="Start something new?",
-                    buttons = [{"title": 'Home', "payload": f"/Home"}]
-                )   
-
-            # # Insert into the chatbot_session_info table
-            # insert_query = """
-            # INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-            # VALUES (?, ?, ?, ?, datetime('now'))
-            # """
-            # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text_short))
-            # connection.commit()
-
-            conn = None  # Initialize connection to None
-            try:
-                # Connect to the database using the configuration dictionary
-                conn = get_db_connection()
-
-                if conn and conn.is_connected():
-                    # Create a cursor object
-                    cursor = conn.cursor()
-
-                    # SQL query to insert data
-                    insert_query = """
-                    INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-                    VALUES (%s, %s, %s, %s, NOW())
-                    """
-
-                    # Execute the query
-                    cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-
-                    # Commit the transaction
-                    conn.commit()
-
-
-            except Error as e:
-                print(f"Error while connecting to MySQL: {e}")
-
-            finally:
-                # Close the cursor and connection
-                if conn and conn.is_connected():
-                    cursor.close()
-                    conn.close()
-
-        except sqlite3.Error as err:
-            dispatcher.utter_message(text=f"Error: {err}")
-        finally:
-            if connection:
-                cursor.close()
-                connection.close()
-
-        return []
 
 # Additional action to handle "see more"
 class ShowRemainingText(Action):
