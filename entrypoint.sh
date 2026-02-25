@@ -24,8 +24,8 @@ fi
 # Train the Rasa model
 rasa train
 
-# Start Rasa server with API enabled, CORS allowed, and debug mode
-rasa run --enable-api --cors "https://kb-ml.oss.net.bd/" &
+# Start Rasa server with API enabled
+rasa run --enable-api &
 
 # Function to start Rasa actions, delete old models, and train the model
 run_rasa_tasks() {

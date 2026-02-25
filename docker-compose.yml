@@ -24,6 +24,8 @@ services:
       - DATABASE_USER=Priyanka
       - DATABASE_PASSWORD=psp-3135
       - DATABASE_NAME=ba_chatbot_rasa
+    networks:
+      - rasa_network
 
   action_server:
     build:
@@ -44,6 +46,8 @@ services:
       - DATABASE_USER=Priyanka
       - DATABASE_PASSWORD=psp-3135
       - DATABASE_NAME=ba_chatbot_rasa
+    networks:
+      - rasa_network
 
 
 
@@ -77,6 +81,14 @@ services:
 #       # - DATABASE_USER=chatbot-user
 #       # - DATABASE_PASSWORD=E4Lds0kuFZrtTbi
 #       # - DATABASE_NAME=chatbotdb
+networks:
+  rasa_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.20.30.0/24
+          gateway: 10.20.30.1
+
 #   action_server:
 #     image: rasa/rasa:3.1.0  # Use the Rasa SDK image for the actions server
 #     volumes:

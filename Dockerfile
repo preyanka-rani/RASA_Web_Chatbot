@@ -16,8 +16,15 @@ COPY ./entrypoint.sh /app/entrypoint.sh
 
 
 # Install dependencies as root (default)
+COPY ./patch_cors.py /app/patch_cors.py
+
+# Install dependencies as root (default)
 USER root
 RUN pip install --no-cache-dir requests bs4 tenacity mysql-connector-python python-dotenv
+
+# Patch Rasa SocketIO to allow CORS (Rasa 3.1.0 hardcodes cors_allowed_origins=[])
+RUN sed -i 's/cors_allowed_origins=\[\]/cors_allowed_origins="*"/' /opt/venv/lib/python3.8/site-packages/rasa/core/channels/socketio.py
+
 # Make the entrypoint script executable
 RUN chmod +wrx /app/entrypoint.sh
 RUN chmod +wrx /app/models
