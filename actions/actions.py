@@ -1175,77 +1175,60 @@ class FetchProductsResponse(Action):
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
         user_intent = tracker.get_intent_of_latest_message()
-        user_query = tracker.latest_message.get('text')  # Get the latest user query
-        session_id = tracker.sender_id  # This will act as the user session ID
-        connection = None  # Initialize connection to None
-        response_text = ""  # Initialize the response text
+        user_query = tracker.latest_message.get('text')
+        session_id = tracker.sender_id
+        connection = None
+        response_text = ""
 
         try:
-            # Connect to the SQLite database
             connection = sqlite3.connect('ba.db')
             cursor = connection.cursor()
-            # Fetch the response and suggestions from the 'nlu_training_data' table
-            query = "SELECT text, suggestions FROM nlu_training_data WHERE intent = ?"
-            cursor.execute(query, (user_intent,))
-            result = cursor.fetchone()
 
-            if result:
-                response_text, suggestions_json = result
-                dispatcher.utter_message(text=f"We deliver different type of products like {response_text}")
-                # -----------------------------Back To The Clients------------------------
-                Product_home_buttons = [{"title": "Home", "payload": "/Home"}]
-                # -----------------------------Back To The Clients------------------------
-                if suggestions_json:
-                    suggestions = json.loads(suggestions_json)  # Convert back to list
-                    buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions]
-                    buttons.extend(Product_home_buttons)
-                    dispatcher.utter_message(text="Discover more about our products or start something new?", buttons=buttons)
+            # Get product names from product_details table
+            cursor.execute("SELECT product_name, title, subtitle FROM product_details ORDER BY id")
+            products = cursor.fetchall()
+
+            if products:
+                # Build a nice intro message
+                product_intro = " *Our Products*\n\nWe offer a diverse range of innovative technology solutions. Choose a product to learn more:"
+                dispatcher.utter_message(text=product_intro)
+                response_text = product_intro
+
+                # Create buttons for all products
+                buttons = []
+                for p_name, p_title, p_subtitle in products:
+                    btn_label = p_name
+                    buttons.append({"title": btn_label, "payload": f"/{p_name}"})
+
+                buttons.append({"title": " Home", "payload": "/Home"})
+                dispatcher.utter_message(
+                    text="Select a product to explore:",
+                    buttons=buttons
+                )
             else:
-                dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
+                dispatcher.utter_message(text="No products found at the moment.")
                 dispatcher.utter_message(
                     text="Start something new?",
-                    buttons = [{"title": 'Home', "payload": f"/Home"}]
-                )   
-            # # Insert into the chatbot_session_info table
-            # insert_query = """
-            # INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-            # VALUES (?, ?, ?, ?, datetime('now'))
-            # """
-            # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-            # connection.commit()
-            conn = None  # Initialize connection to None
+                    buttons=[{"title": "Home", "payload": "/Home"}]
+                )
+
+            # Log to MySQL
+            conn = None
             try:
-                # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
-
                 if conn and conn.is_connected():
-
-
-                    # Create a cursor object
-                    cursor = conn.cursor()
-
-                    # SQL query to insert data
-                    insert_query = """
-                    INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-                    VALUES (%s, %s, %s, %s, NOW())
-                    """
-
-                    # Execute the query
-                    cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-
-                    # Commit the transaction
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at) VALUES (%s, %s, %s, %s, NOW())",
+                        (session_id, user_query, user_intent, response_text)
+                    )
                     conn.commit()
-
-
             except Error as e:
-                print(f"Error while connecting to MySQL: {e}")
-
+                print(f"MySQL log error: {e}")
             finally:
-                # Close the cursor and connection
                 if conn and conn.is_connected():
-                    cursor.close()
+                    cur.close()
                     conn.close()
-
 
         except sqlite3.Error as err:
             dispatcher.utter_message(text=f"Error: {err}")
@@ -1255,97 +1238,166 @@ class FetchProductsResponse(Action):
                 connection.close()
 
         return []
-    
+
 class FetchProductsDetailsResponse(Action):
     def name(self):
         return "Products_details_response"
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
         user_intent = tracker.get_intent_of_latest_message()
-        user_query = tracker.latest_message.get('text')  # Get the latest user query
-        session_id = tracker.sender_id  # This will act as the user session ID
-        connection = None  # Initialize connection to None
-        response_text = ""  # Initialize the response text
+        user_query = tracker.latest_message.get('text')
+        session_id = tracker.sender_id
+        connection = None
+        response_text = ""
 
         try:
-            # Connect to the SQLite database
             connection = sqlite3.connect('ba.db')
             cursor = connection.cursor()
-            # Fetch the response and suggestions from the 'nlu_training_data' table
-            query = "SELECT text, suggestions FROM nlu_training_data WHERE intent = ?"
-            cursor.execute(query, (user_intent,))
+
+            # Fetch rich product details
+            cursor.execute(
+                "SELECT title, subtitle, description, features, modules, highlights, ideal_for, how_it_works, benefits, extra_info FROM product_details WHERE product_name = ?",
+                (user_intent,)
+            )
             result = cursor.fetchone()
 
             if result:
-                response_text, suggestions_json = result
-                # dispatcher.utter_message(text=f"{response_text}")
-                # -----------------------------Back To The Products------------------------
-                Product_Back_home_buttons = [{"title": "Back", "payload": "/Products"},{"title": "Home", "payload": "/Home"}]
-                # -----------------------------Back To The Products------------------------
-                if suggestions_json:
-                    suggestions = json.loads(suggestions_json)
-                    initial_buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions[:5]]
-                    
-                    # Additional "See More" button if there are more than 5 suggestions
-                    if len(suggestions) > 5:
-                        see_more_button = [{"title": "See More", "payload": "/see_more_buttons"}]
-                        initial_buttons.extend(see_more_button)
-                    
-                    initial_buttons.extend(Product_Back_home_buttons)
-                    dispatcher.utter_message(text=f"Discover more about {user_intent}", buttons=initial_buttons)
-                
-                # Store additional buttons in a slot if necessary
-                if len(suggestions) > 5:
-                    remaining_buttons = [suggestion for suggestion in suggestions[5:]]
-                    # remaining_buttons.extend(Solutions_Back_home_buttons)
-                    remaining_buttons = ','.join(remaining_buttons)
-                    return [SlotSet("remaining_buttons", remaining_buttons),SlotSet("back_button", 'Products')]
+                title, subtitle, description, features_json, modules_json, highlights_json, ideal_for_json, how_it_works_json, benefits_json, extra_info_json = result
+
+                # Parse JSON fields
+                features = json.loads(features_json) if features_json else []
+                modules = json.loads(modules_json) if modules_json else []
+                highlights = json.loads(highlights_json) if highlights_json else []
+                ideal_for = json.loads(ideal_for_json) if ideal_for_json else []
+                how_it_works = json.loads(how_it_works_json) if how_it_works_json else []
+                benefits = json.loads(benefits_json) if benefits_json else []
+                extra_info = json.loads(extra_info_json) if extra_info_json else []
+
+                # ---- Message 1: Title + Description ----
+                msg1 = f" *{title}*"
+                if subtitle:
+                    msg1 += f"\n_{subtitle}_"
+                if description:
+                    # Trim description if too long
+                    desc_display = description[:500] + "..." if len(description) > 500 else description
+                    msg1 += f"\n\n{desc_display}"
+                dispatcher.utter_message(text=msg1)
+                response_text = msg1
+
+                # ---- Message 2: Features (if available) ----
+                if features:
+                    feat_msg = " *Key Features:*\n"
+                    for i, feat in enumerate(features[:10], 1):
+                        ft = feat.get('title', '') if isinstance(feat, dict) else str(feat)
+                        fd = feat.get('description', '') if isinstance(feat, dict) else ''
+                        if fd and len(fd) > 0:
+                            feat_msg += f"\n{i}. *{ft}*\n   {fd[:150]}"
+                        else:
+                            feat_msg += f"\n{i}. {ft}"
+                    if len(features) > 10:
+                        feat_msg += f"\n\n...and {len(features) - 10} more features"
+                    dispatcher.utter_message(text=feat_msg)
+
+                # ---- Message 3: Modules (if available) ----
+                if modules:
+                    mod_msg = " *Modules:*\n"
+                    for m in modules[:12]:
+                        mod_msg += f"\n• {m}"
+                    if len(modules) > 12:
+                        mod_msg += f"\n\n...and {len(modules) - 12} more modules"
+                    dispatcher.utter_message(text=mod_msg)
+
+                # ---- Message 4: Highlights (if available) ----
+                if highlights:
+                    hi_msg = " *Highlights:*\n"
+                    for h in highlights[:8]:
+                        hi_msg += f"\n• {h}"
+                    dispatcher.utter_message(text=hi_msg)
+
+                # ---- Message 5: How It Works (if available) ----
+                if how_it_works:
+                    hw_msg = " *How It Works:*\n"
+                    for i, step in enumerate(how_it_works, 1):
+                        hw_msg += f"\n{i}. {step}"
+                    dispatcher.utter_message(text=hw_msg)
+
+                # ---- Message 6: Benefits / Why Choose (if available) ----
+                if benefits:
+                    ben_msg = " *Why Choose This:*\n"
+                    for b in benefits[:6]:
+                        bt = b.get('title', '') if isinstance(b, dict) else str(b)
+                        bd = b.get('description', '') if isinstance(b, dict) else ''
+                        if bd:
+                            ben_msg += f"\n• *{bt}* — {bd[:120]}"
+                        else:
+                            ben_msg += f"\n• {bt}"
+                    dispatcher.utter_message(text=ben_msg)
+
+                # ---- Message 7: Ideal For (if available) ----
+                if ideal_for:
+                    ideal_msg = " *Ideal For:*\n"
+                    for item in ideal_for:
+                        ideal_msg += f"\n• {item}"
+                    dispatcher.utter_message(text=ideal_msg)
+
+                # ---- Message 8: Extra Info - Use Cases, Add-ons (if available) ----
+                if extra_info:
+                    # Group by section
+                    sections = {}
+                    for ei in extra_info:
+                        sec = ei.get('section', 'Other') if isinstance(ei, dict) else 'Other'
+                        if sec not in sections:
+                            sections[sec] = []
+                        et = ei.get('title', '') if isinstance(ei, dict) else str(ei)
+                        ed = ei.get('description', '') if isinstance(ei, dict) else ''
+                        sections[sec].append({"title": et, "description": ed})
+
+                    for sec_name, items in sections.items():
+                        if sec_name == "Summary":
+                            for item in items:
+                                dispatcher.utter_message(text=f"📋 {item.get('description', '')}")
+                        else:
+                            extra_msg = f" *{sec_name}:*\n"
+                            for item in items[:6]:
+                                et = item.get('title', '')
+                                ed = item.get('description', '')
+                                if ed:
+                                    extra_msg += f"\n• *{et}* — {ed[:100]}"
+                                else:
+                                    extra_msg += f"\n• {et}"
+                            dispatcher.utter_message(text=extra_msg)
+
+                # ---- Navigation buttons ----
+                nav_buttons = [
+                    {"title": "⬅ Back to Products", "payload": "/Products"},
+                    {"title": " Home", "payload": "/Home"}
+                ]
+                dispatcher.utter_message(text="Explore more:", buttons=nav_buttons)
+
             else:
-                dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
+                dispatcher.utter_message(text=f"Sorry, I couldn't find details for {user_intent}.")
                 dispatcher.utter_message(
                     text="Start something new?",
-                    buttons = [{"title": 'Home', "payload": f"/Home"}]
-                )   
-            # # Insert into the chatbot_session_info table
-            # insert_query = """
-            # INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-            # VALUES (?, ?, ?, ?, datetime('now'))
-            # """
-            # cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-            # connection.commit()
-            conn = None  # Initialize connection to None
+                    buttons=[{"title": "Back to Products", "payload": "/Products"}, {"title": "Home", "payload": "/Home"}]
+                )
+
+            # Log to MySQL
+            conn = None
             try:
-                # Connect to the database using the configuration dictionary
                 conn = get_db_connection()
-
                 if conn and conn.is_connected():
-
-
-                    # Create a cursor object
-                    cursor = conn.cursor()
-
-                    # SQL query to insert data
-                    insert_query = """
-                    INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at)
-                    VALUES (%s, %s, %s, %s, NOW())
-                    """
-
-                    # Execute the query
-                    cursor.execute(insert_query, (session_id, user_query, user_intent, response_text))
-
-                    # Commit the transaction
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at) VALUES (%s, %s, %s, %s, NOW())",
+                        (session_id, user_query, user_intent, response_text[:500] if response_text else "")
+                    )
                     conn.commit()
-
-
             except Error as e:
-                print(f"Error while connecting to MySQL: {e}")
-
+                print(f"MySQL log error: {e}")
             finally:
-                # Close the cursor and connection
                 if conn and conn.is_connected():
-                    cursor.close()
+                    cur.close()
                     conn.close()
-
 
         except sqlite3.Error as err:
             dispatcher.utter_message(text=f"Error: {err}")

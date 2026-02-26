@@ -145,11 +145,6 @@ stories:
   - intent: Corporate Office
   - action: contact_details_response
 
-- story: Products_story
-  steps:
-  - intent: Products
-  - action: Products_response
-
 - story: EBS_story
   steps:
   - intent: EBS
@@ -165,6 +160,16 @@ stories:
   - intent: InsightDB
   - action: Products_details_response
 
+- story: OSSP_story
+  steps:
+  - intent: OSSP
+  - action: Products_details_response
+
+- story: QueuePro_story
+  steps:
+  - intent: QueuePro
+  - action: Products_details_response
+
 - story: Smart Delivery Platform_story
   steps:
   - intent: Smart Delivery Platform
@@ -174,6 +179,11 @@ stories:
   steps:
   - intent: Visitor Management
   - action: Products_details_response
+
+- story: Products_story
+  steps:
+  - intent: Products
+  - action: Products_response
 
 - story: Services_story
   steps:

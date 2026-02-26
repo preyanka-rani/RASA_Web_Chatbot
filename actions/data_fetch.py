@@ -376,6 +376,26 @@ def data_insert_from_api():
     try:
         cursor.execute("DELETE FROM nlu_training_data")
         cursor.execute("UPDATE SQLITE_SEQUENCE SET seq = 0 WHERE name = 'nlu_training_data'")
+
+        # Create product_details table for rich structured product data
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS product_details (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_name TEXT NOT NULL UNIQUE,
+                title TEXT,
+                subtitle TEXT,
+                description TEXT,
+                features TEXT,
+                modules TEXT,
+                highlights TEXT,
+                ideal_for TEXT,
+                how_it_works TEXT,
+                benefits TEXT,
+                extra_info TEXT
+            )
+        """)
+        cursor.execute("DELETE FROM product_details")
+
         db.commit()
     except sqlite3.Error as e:
         print(f"DB init error: {e}")
@@ -737,7 +757,11 @@ def data_insert_from_api():
     # ========================= PRODUCTS SECTION =========================
     try:
         product_names = []
-        product_details_map = {}
+        product_insert_query = """
+            INSERT INTO product_details
+            (product_name, title, subtitle, description, features, modules, highlights, ideal_for, how_it_works, benefits, extra_info)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """
 
         for product_name, pdata in products_data.items():
             if not pdata:
@@ -746,90 +770,179 @@ def data_insert_from_api():
             if not pd:
                 continue
 
+            title = ""
+            subtitle = ""
             description = ""
+            features = []
+            modules = []
+            highlights = []
+            ideal_for = []
+            how_it_works = []
+            benefits = []
+            extra_info = []
 
-            # Structure 1: productHeroSection (EBS, InsightDB)
-            hero = safe_get(pd, 'productHeroSection')
-            if hero:
-                title = safe_get(hero, 'title', default='')
-                subtitle = safe_get(hero, 'subtitle', default='')
-                desc = safe_get(hero, 'description', default='')
-                parts = []
-                if title:
-                    parts.append(title)
-                if subtitle:
-                    parts.append(subtitle)
-                if desc:
-                    parts.append(extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc)))
-                description = '\n\n'.join(parts)
-
-            # Structure 2: Direct description field
-            if not description:
-                desc = safe_get(pd, 'description', default='')
-                if desc:
-                    description = extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc))
-
-            # Structure 3: titleDesc component (GIS, Visitor Management)
-            if not description:
-                td = safe_get(pd, 'titleDesc')
-                if td:
-                    title = safe_get(td, 'title', default='')
-                    desc = safe_get(td, 'description', default='')
-                    parts = []
-                    if title:
-                        parts.append(title)
-                    if desc:
-                        parts.append(extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc)))
-                    description = '\n\n'.join(parts)
-
-            # Structure 4: imageHeader
-            if not description:
-                ih = safe_get(pd, 'imageHeader')
-                if ih:
-                    title = safe_get(ih, 'title', default='')
-                    desc = safe_get(ih, 'description', default='')
-                    if title:
-                        description = title
+            # ---- Extract title/subtitle/description from various structures ----
+            for desc_key in ['productDesc', 'titleDesc', 'headerDesc', 'titleDescription', 'headerDescription']:
+                td = safe_get(pd, desc_key)
+                if td and isinstance(td, dict):
+                    if not title:
+                        title = safe_get(td, 'title', default='')
+                    if not subtitle:
+                        subtitle = safe_get(td, 'subtitle', default='')
+                    if not description:
+                        desc = safe_get(td, 'description', default='')
                         if desc:
-                            description += f"\n\n{desc}"
+                            description = extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc))
 
-            # Add module/feature points (EBS modulePoints)
-            modules = safe_get(pd, 'modulePoints', default=[])
-            if isinstance(modules, list) and modules:
-                module_text = "\n\nKey Modules:"
-                for m in modules:
-                    pts = safe_get(m, 'points', default='')
-                    if pts:
-                        module_text += f"\n- {pts}"
-                description += module_text
+            # ---- Extract features from featureCards ----
+            for feat_key in ['featureCards']:
+                items = safe_get(pd, feat_key, default=[])
+                if isinstance(items, list):
+                    for item in items:
+                        ft = safe_get(item, 'title', default='')
+                        fd = safe_get(item, 'description', default='')
+                        if ft:
+                            fd_text = extract_rich_text(fd) if isinstance(fd, list) else remove_html_tags(str(fd)) if fd else ''
+                            features.append({"title": ft, "description": fd_text})
 
-            # modulesCards (InsightDB)
+            # Also extract from 'features' key (Visitor Management uses this)
+            feat_items = safe_get(pd, 'features', default=[])
+            if isinstance(feat_items, list):
+                for item in feat_items:
+                    fo = safe_get(item, 'featureOption', default='')
+                    if fo:
+                        features.append({"title": fo, "description": ""})
+
+            # ---- Extract modules ----
+            for mod_key in ['modulePoints', 'techModules']:
+                items = safe_get(pd, mod_key, default=[])
+                if isinstance(items, list):
+                    for item in items:
+                        pts = safe_get(item, 'points', default='') or safe_get(item, 'featureOption', default='')
+                        if pts:
+                            modules.append(pts)
+
+            # modulesCards (InsightDB style - title + description)
             mod_cards = safe_get(pd, 'modulesCards', default=[])
-            if isinstance(mod_cards, list) and mod_cards:
-                mc_text = "\n\nKey Modules:"
+            if isinstance(mod_cards, list):
                 for mc in mod_cards:
                     mc_title = safe_get(mc, 'title', default='')
                     mc_desc = safe_get(mc, 'description', default='')
                     if mc_title:
-                        desc_str = extract_rich_text(mc_desc) if isinstance(mc_desc, list) else ''
-                        mc_text += f"\n- {mc_title}: {desc_str}" if desc_str else f"\n- {mc_title}"
-                description += mc_text
+                        mc_text = extract_rich_text(mc_desc) if isinstance(mc_desc, list) else remove_html_tags(str(mc_desc)) if mc_desc else ''
+                        modules.append(f"{mc_title}: {mc_text}" if mc_text else mc_title)
 
-            if description and description.strip():
+            # ---- Extract highlights ----
+            hp_items = safe_get(pd, 'highlightPoints', default=[])
+            if isinstance(hp_items, list):
+                for item in hp_items:
+                    pts = safe_get(item, 'points', default='')
+                    if pts:
+                        highlights.append(pts)
+
+            # keyValueCards (GIS)
+            kv_cards = safe_get(pd, 'keyValueCards', default=[])
+            if isinstance(kv_cards, list):
+                for kv in kv_cards:
+                    kv_title = safe_get(kv, 'title', default='')
+                    kv_desc = safe_get(kv, 'description', default='')
+                    if kv_title:
+                        kv_text = extract_rich_text(kv_desc) if isinstance(kv_desc, list) else remove_html_tags(str(kv_desc)) if kv_desc else ''
+                        highlights.append(f"{kv_title}: {kv_text}" if kv_text else kv_title)
+
+            # ---- Ideal for ----
+            for ideal_key in ['IdealForCards', 'idealForCards', 'applicableOptions']:
+                items = safe_get(pd, ideal_key, default=[])
+                if isinstance(items, list):
+                    for item in items:
+                        fo = safe_get(item, 'featureOption', default='')
+                        if fo:
+                            ideal_for.append(fo)
+
+            # ---- How it works ----
+            hw_items = safe_get(pd, 'howWorksPoints', default=[])
+            if isinstance(hw_items, list):
+                for item in hw_items:
+                    pts = safe_get(item, 'points', default='')
+                    if pts:
+                        how_it_works.append(pts)
+
+            hw_cards = safe_get(pd, 'howWorksCards', default=[])
+            if isinstance(hw_cards, list):
+                for card in hw_cards:
+                    ct = safe_get(card, 'title', default='')
+                    cd_val = safe_get(card, 'richDesc', default='')
+                    if ct:
+                        cd_text = extract_rich_text(cd_val) if isinstance(cd_val, list) else remove_html_tags(str(cd_val)) if cd_val else ''
+                        how_it_works.append(f"{ct}: {cd_text}" if cd_text else ct)
+
+            # ---- Benefits / Why cards ----
+            for why_key in ['whyBankCards', 'whyInsightdbCards', 'whyOSSCards', 'whyCard', 'benefitClass']:
+                items = safe_get(pd, why_key, default=[])
+                if isinstance(items, list):
+                    for item in items:
+                        bt = safe_get(item, 'title', default='') or safe_get(item, 'featureOption', default='')
+                        bd = safe_get(item, 'description', default='') or safe_get(item, 'richDesc', default='')
+                        if bt:
+                            bd_text = extract_rich_text(bd) if isinstance(bd, list) else remove_html_tags(str(bd)) if bd else ''
+                            benefits.append({"title": bt, "description": bd_text})
+
+            # ---- Extra info (use cases, add-ons, deployment, AI analytics) ----
+            for extra_key in ['useCaseCards', 'addOnsCards', 'deploymentOptions', 'aiAnalyticsCards']:
+                items = safe_get(pd, extra_key, default=[])
+                if isinstance(items, list) and items:
+                    section_name = extra_key.replace('Cards', '').replace('Options', '')
+                    section_name = re.sub(r'([A-Z])', r' \1', section_name).strip().title()
+                    for item in items:
+                        et = safe_get(item, 'title', default='')
+                        ed = safe_get(item, 'description', default='') or safe_get(item, 'richDesc', default='')
+                        if et:
+                            ed_text = extract_rich_text(ed) if isinstance(ed, list) else remove_html_tags(str(ed)) if ed else ''
+                            extra_info.append({"section": section_name, "title": et, "description": ed_text})
+
+            # whyBankConclusion (GIS)
+            conclusion = safe_get(pd, 'whyBankConclusion', default='')
+            if conclusion:
+                extra_info.append({"section": "Summary", "title": "Conclusion", "description": remove_html_tags(str(conclusion))})
+
+            # Only add product if we have meaningful content
+            if title or description or features or modules:
                 product_names.append(product_name)
-                product_details_map[product_name] = description.strip()
+
+                # Build a combined text for the nlu_training_data (for story routing)
+                combined_text = title
+                if subtitle:
+                    combined_text += f"\n{subtitle}"
+                if description:
+                    combined_text += f"\n\n{description}"
+
+                cursor.execute(insert_query, (product_name, combined_text.strip() if combined_text else product_name, End_Suggestions))
+
+                # Insert rich structured data into product_details
+                cursor.execute(product_insert_query, (
+                    product_name,
+                    title or product_name,
+                    subtitle or '',
+                    description or '',
+                    json.dumps(features) if features else '[]',
+                    json.dumps(modules) if modules else '[]',
+                    json.dumps(highlights) if highlights else '[]',
+                    json.dumps(ideal_for) if ideal_for else '[]',
+                    json.dumps(how_it_works) if how_it_works else '[]',
+                    json.dumps(benefits) if benefits else '[]',
+                    json.dumps(extra_info) if extra_info else '[]'
+                ))
 
         # Insert Products main entry
         if product_names:
             cursor.execute(insert_query, ("Products", '\n'.join(product_names), json.dumps(product_names)))
 
-            for pname, pdesc in product_details_map.items():
-                cursor.execute(insert_query, (pname, pdesc, End_Suggestions))
-
         db.commit()
-        print(f"[OK] Products: {len(product_names)} products")
+        print(f"[OK] Products: {len(product_names)} products with rich details")
     except Exception as e:
         print(f"[ERROR] Products: {e}")
+        import traceback
+        traceback.print_exc()
         db.rollback()
 
     # ========================= SERVICES SECTION =========================

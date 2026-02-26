@@ -87,9 +87,6 @@ nlu:
 - intent: Corporate Office
   examples: |
     - Corporate Office
-- intent: Products
-  examples: |
-    - Products
 - intent: EBS
   examples: |
     - EBS
@@ -99,12 +96,21 @@ nlu:
 - intent: InsightDB
   examples: |
     - InsightDB
+- intent: OSSP
+  examples: |
+    - OSSP
+- intent: QueuePro
+  examples: |
+    - QueuePro
 - intent: Smart Delivery Platform
   examples: |
     - Smart Delivery Platform
 - intent: Visitor Management
   examples: |
     - Visitor Management
+- intent: Products
+  examples: |
+    - Products
 - intent: Services
   examples: |
     - Services
