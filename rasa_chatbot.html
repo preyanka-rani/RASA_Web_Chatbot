@@ -20,7 +20,7 @@
                     window.WebChat.default({
                         initPayload: '/initial',
                         customData: { language: "en" },
-                        socketUrl: "http://localhost:6005",
+                        socketUrl: window.location.protocol + "//" + window.location.hostname + ":" + window.location.port,
                         socketPath: "/socket.io/",
                         title: "Chat with us!",  // Chat widget title
                         subtitle: "We're here to help",  // Chat widget subtitle

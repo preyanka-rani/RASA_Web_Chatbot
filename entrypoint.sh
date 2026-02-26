@@ -1,5 +1,9 @@
 #!/bin/sh
 
+# Remove default nginx config (if any) and start nginx
+nginx -t 2>/dev/null && nginx
+echo "nginx started"
+
 # Run the Python file
 python3 actions/data_fetch.py
 
