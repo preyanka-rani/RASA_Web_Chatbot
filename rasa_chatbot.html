@@ -9,6 +9,18 @@
     </style>
     <script>
         // localStorage.clear();
+        function resolveSocketUrl() {
+            // When opened as file://, browser has no valid host/port for Socket.IO.
+            if (window.location.protocol === "file:") {
+                return "http://localhost:7900";
+            }
+
+            if (window.location.port) {
+                return window.location.protocol + "//" + window.location.hostname + ":" + window.location.port;
+            }
+
+            return window.location.protocol + "//" + window.location.hostname;
+        }
         
         !(function () {
             sessionStorage.clear();
@@ -20,7 +32,7 @@
                     window.WebChat.default({
                         initPayload: '/initial',
                         customData: { language: "en" },
-                        socketUrl: window.location.protocol + "//" + window.location.hostname + ":" + window.location.port,
+                        socketUrl: resolveSocketUrl(),
                         socketPath: "/socket.io/",
                         title: "Chat with us!",  // Chat widget title
                         subtitle: "We're here to help",  // Chat widget subtitle

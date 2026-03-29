@@ -130,3 +130,6 @@ docker-compose up --build -d
 ```
 ### Integrate frontend
 Use rasa_chatbot.html snippet in your web application.
+
+
+http://localhost:7900/rasa_chatbot.html
