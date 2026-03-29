@@ -337,7 +337,7 @@ def data_insert_from_api():
 
     products_endpoints = {
         "EBS": f"{BASE_URL}/api/p-ebs-enterprise-business-solution",
-        "Digital Corporate Banking": f"{BASE_URL}/api/p-digital-corpo-banking",
+        "Digital Corporate Banking": f"{BASE_URL}/api/p-digital-corpo-banking?populate[features][populate]=icon&populate[headerImage]=true&populate[productLogo]=true&populate[titleDescription]=true&populate[benefitsCards]=true&populate[summary]=true&populate[featureImages][populate][images]=true",
         "GIS Collateral Databank": f"{BASE_URL}/api/p-gis-based-collateral-databank?populate[0]=whyBankCards.icon&populate[1]=keyValueCards.logo&populate[2]=techModules.icon&populate[3]=headerImage&populate[4]=titleDesc&populate[5]=whyBankTitleDesc&populate[6]=howWorksPoints&populate[7]=howWorksImage.image",
         "InsightDB": f"{BASE_URL}/api/p-insightdb",
         "OSSP": f"{BASE_URL}/api/p-ossp",
@@ -897,7 +897,7 @@ def data_insert_from_api():
                         how_it_works.append(f"{ct}: {cd_text}" if cd_text else ct)
 
             # ---- Benefits / Why cards ----
-            for why_key in ['whyBankCards', 'whyInsightdbCards', 'whyOSSCards', 'whyCard', 'benefitClass']:
+            for why_key in ['whyBankCards', 'whyInsightdbCards', 'whyOSSCards', 'whyCard', 'benefitClass', 'benefitsCards']:
                 items = safe_get(pd, why_key, default=[])
                 if isinstance(items, list):
                     for item in items:
@@ -924,6 +924,17 @@ def data_insert_from_api():
             conclusion = safe_get(pd, 'whyBankConclusion', default='')
             if conclusion:
                 extra_info.append({"section": "Summary", "title": "Conclusion", "description": remove_html_tags(str(conclusion))})
+
+            # Generic summary block (used by Digital Corporate Banking)
+            summary = safe_get(pd, 'summary', default='')
+            if isinstance(summary, dict):
+                s_title = safe_get(summary, 'title', default='')
+                s_desc = safe_get(summary, 'description', default='') or safe_get(summary, 'richDesc', default='')
+                s_desc_text = extract_rich_text(s_desc) if isinstance(s_desc, list) else remove_html_tags(str(s_desc)) if s_desc else ''
+                if s_title or s_desc_text:
+                    extra_info.append({"section": "Summary", "title": s_title or "Overview", "description": s_desc_text})
+            elif summary:
+                extra_info.append({"section": "Summary", "title": "Overview", "description": remove_html_tags(str(summary))})
 
             # Fallback for sparse APIs (e.g., p-digital-corpo-banking currently returns publishStatus only)
             if product_name == "Digital Corporate Banking" and not (title or description or features or modules):

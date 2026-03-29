@@ -1252,8 +1252,11 @@ class FetchProductsDetailsResponse(Action):
                 if subtitle:
                     msg1 += f"\n_{subtitle}_"
                 if description:
-                    # Trim description if too long
-                    desc_display = description[:500] + "..." if len(description) > 500 else description
+                    # Keep full description for Digital Corporate Banking; trim others.
+                    if user_intent == "Digital Corporate Banking":
+                        desc_display = description
+                    else:
+                        desc_display = description[:500] + "..." if len(description) > 500 else description
                     msg1 += f"\n\n{desc_display}"
                 dispatcher.utter_message(text=msg1)
                 response_text = msg1
@@ -1261,15 +1264,16 @@ class FetchProductsDetailsResponse(Action):
                 # ---- Message 2: Features (if available) ----
                 if features:
                     feat_msg = " *Key Features:*\n"
-                    for i, feat in enumerate(features[:10], 1):
+                    feature_limit = len(features) if user_intent == "Digital Corporate Banking" else 10
+                    for i, feat in enumerate(features[:feature_limit], 1):
                         ft = feat.get('title', '') if isinstance(feat, dict) else str(feat)
                         fd = feat.get('description', '') if isinstance(feat, dict) else ''
                         if fd and len(fd) > 0:
                             feat_msg += f"\n{i}. *{ft}*\n   {fd[:150]}"
                         else:
                             feat_msg += f"\n{i}. {ft}"
-                    if len(features) > 10:
-                        feat_msg += f"\n\n...and {len(features) - 10} more features"
+                    if len(features) > feature_limit:
+                        feat_msg += f"\n\n...and {len(features) - feature_limit} more features"
                     dispatcher.utter_message(text=feat_msg)
 
                 # ---- Message 3: Modules (if available) ----
@@ -1327,6 +1331,10 @@ class FetchProductsDetailsResponse(Action):
                         sections[sec].append({"title": et, "description": ed})
 
                     for sec_name, items in sections.items():
+                        # For Digital Corporate Banking, skip generic EBS summary paragraphs.
+                        if user_intent == "Digital Corporate Banking" and sec_name == "Summary":
+                            continue
+
                         if sec_name == "Summary":
                             for item in items:
                                 dispatcher.utter_message(text=f"📋 {item.get('description', '')}")
