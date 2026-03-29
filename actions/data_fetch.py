@@ -430,23 +430,6 @@ def data_insert_from_api():
                     about_sections.append("Our Story")
                     cursor.execute(insert_query, ("Our Story", story_text.strip(), End_Suggestions))
 
-            shaping = safe_get(d, 'shapingFuture')
-            if shaping:
-                shaping_title = safe_get(shaping, 'title', default='')
-                shaping_subtitle = safe_get(shaping, 'subtitle', default='')
-                shaping_desc = safe_get(shaping, 'description', default='')
-                shaping_text = ""
-                if shaping_title:
-                    shaping_text += shaping_title
-                if shaping_subtitle:
-                    shaping_text += f"\n{shaping_subtitle}"
-                if shaping_desc:
-                    desc_text = extract_rich_text(shaping_desc) if isinstance(shaping_desc, list) else remove_html_tags(str(shaping_desc))
-                    shaping_text += f"\n\n{desc_text}"
-                if shaping_text.strip():
-                    about_sections.append("Shaping the Future")
-                    cursor.execute(insert_query, ("Shaping the Future", shaping_text.strip(), End_Suggestions))
-
             our_people = safe_get(d, 'ourPeople')
             if our_people:
                 people_title = safe_get(our_people, 'title', default='')

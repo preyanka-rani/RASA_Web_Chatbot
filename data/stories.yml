@@ -35,11 +35,6 @@ stories:
   - intent: Our Story
   - action: about_us_details_response
 
-- story: Shaping the Future_story
-  steps:
-  - intent: Shaping the Future
-  - action: about_us_details_response
-
 - story: Our Mission_story
   steps:
   - intent: Our Mission
