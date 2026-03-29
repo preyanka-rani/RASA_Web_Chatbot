@@ -50,6 +50,11 @@ stories:
   - intent: About Us
   - action: about_us_response
 
+- story: Our Clients_story
+  steps:
+  - intent: Our Clients
+  - action: action_fetch_response
+
 - story: Clients_story
   steps:
   - intent: Clients

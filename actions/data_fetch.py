@@ -318,6 +318,7 @@ def data_insert_from_api():
     about_us_url = f"{BASE_URL}/api/about-us?populate=deep"
     our_mission_url = f"{BASE_URL}/api/our-mission"
     home_url = f"{BASE_URL}/api/home?populate=deep"
+    clients_page_url = f"{BASE_URL}/api/clinets-page"
     contact_url = f"{BASE_URL}/api/contact?populate[contactHeader][populate]=*&populate[officeLocation][populate]=*"
     job_circular_url = f"{EBS_BASE_URL}/api/v1/job-circulars"
 
@@ -355,6 +356,7 @@ def data_insert_from_api():
     about_data = fetch_api_safe(about_us_url, "about-us")
     mission_data = fetch_api_safe(our_mission_url, "our-mission")
     home_data = fetch_api_safe(home_url, "home")
+    clients_page_data = fetch_api_safe(clients_page_url, "clinets-page")
     contact_data = fetch_api_safe(contact_url, "contact")
     job_circular_data = fetch_api_safe(job_circular_url, "job-circulars")
 
@@ -402,7 +404,7 @@ def data_insert_from_api():
         db.rollback()
 
     # Navigation suggestions
-    End_Suggestions = json.dumps(["Career", "Contact Us", "About Us", "Products", "Services"])
+    End_Suggestions = json.dumps(["Career", "Contact Us", "About Us", "Products", "Services", "Our Clients"])
     Home_Suggestions = json.dumps(['Home'])
     insert_query = "INSERT INTO nlu_training_data (intent, text, suggestions) VALUES (?, ?, ?)"
 
@@ -512,18 +514,44 @@ def data_insert_from_api():
     # ========================= CLIENTS SECTION =========================
     try:
         client_names = []
-        hd = safe_get(home_data, 'data')
-        if hd:
-            clients_images = safe_get(hd, 'clientsImages', default={})
-            images = safe_get(clients_images, 'images', default=[])
-            if isinstance(images, list):
-                for img in images:
-                    name = safe_get(img, 'name', default='')
-                    if name:
-                        clean_name = name.replace('.webp', '').replace('.png', '').replace('.jpg', '')
-                        clean_name = clean_name.replace('-', ' ').replace('_', ' ').strip()
-                        if clean_name:
-                            client_names.append(clean_name)
+
+        # Primary source: clinets-page API
+        cp = safe_get(clients_page_data, 'data')
+        if cp:
+            client_sections = safe_get(cp, 'clientSections', default=[])
+            if isinstance(client_sections, list):
+                for section in client_sections:
+                    image_desc = safe_get(section, 'imageDesc', default=[])
+                    if not isinstance(image_desc, list):
+                        continue
+                    for item in image_desc:
+                        desc_blocks = safe_get(item, 'description', default=[])
+                        client_name = extract_rich_text(desc_blocks).strip()
+                        if client_name:
+                            client_names.append(client_name)
+
+        # Fallback source: home API logos if clinets-page data is unavailable
+        if not client_names:
+            hd = safe_get(home_data, 'data')
+            if hd:
+                clients_images = safe_get(hd, 'clientsImages', default={})
+                images = safe_get(clients_images, 'images', default=[])
+                if isinstance(images, list):
+                    for img in images:
+                        name = safe_get(img, 'name', default='')
+                        if name:
+                            clean_name = name.replace('.webp', '').replace('.png', '').replace('.jpg', '')
+                            clean_name = clean_name.replace('-', ' ').replace('_', ' ').strip()
+                            if clean_name:
+                                client_names.append(clean_name)
+
+        # Deduplicate while keeping order
+        if client_names:
+            client_names = list(dict.fromkeys(client_names))
+
+        # Independent top-level option requested by user
+        if client_names:
+            cursor.execute(insert_query, ("Our Clients", '\n\n'.join(client_names), Home_Suggestions))
 
         if client_names:
             govt_clients = []
@@ -584,11 +612,16 @@ def data_insert_from_api():
             for job in job_circular_data['data']:
                 circular_type = job.get('circular_type', 'job_circular')
                 job_title = job.get('job_title', '')
-                url = job.get('url', '#')
+                url = job.get('url')
                 job_context = job.get('job_context', '')
-                job_info_grouped[circular_type].append(
-                    f"<a href='{url}'>{job_title}</a>\n\n{job_context}"
-                )
+                if url and str(url).strip() and str(url).strip().lower() not in ('none', 'null', '#'):
+                    job_info_grouped[circular_type].append(
+                        f"<a href='{url}'>{job_title}</a>\n\n{job_context}"
+                    )
+                else:
+                    job_info_grouped[circular_type].append(
+                        f"{job_title}\n\n{job_context}"
+                    )
 
         # Ensure both types exist
         if 'job_circular' not in job_info_grouped:

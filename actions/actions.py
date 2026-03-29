@@ -69,7 +69,7 @@ class ActionFetchInitialSuggestions(Action):
 
     def run(self, dispatcher: CollectingDispatcher, tracker, domain):
         # Initial suggestions for new users
-        initial_suggestions = ["Career","Contact Us","About Us", "Products", "Services"]
+        initial_suggestions = ["Career", "Contact Us", "About Us", "Products", "Services", "Our Clients"]
 
         # Create buttons for initial suggestions
         buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in initial_suggestions]
@@ -379,28 +379,27 @@ class FetchCircularResponse(Action):
                     for text in response_text:                       
                         # Parse HTML response
                         soup = BeautifulSoup(text, "html.parser")
-                        #Get only text
-                        clean_text = soup.get_text()
+                        # Get readable text (preserve simple line breaks)
+                        clean_text = soup.get_text(separator="\n", strip=True)
+                        clean_text = re.sub(r"\n{3,}", "\n\n", clean_text)
 
-                        # If there are links, turn them into Hyperlinks
-                        links = soup.find_all("a")
+                        # Keep only valid links; API sometimes returns null URLs
+                        links = soup.find_all("a", href=True)
                         hyperlinks = []
                         for idx, link in enumerate(links):
                             job_title = link.get_text()  # Get the job title text
-                            job_url = link['href']  # Get the URL
-                            hyperlink = f"[View Details]({job_url})\n"  # Markdown format for clickable links
-                            hyperlinks.append(hyperlink)
+                            job_url = (link.get('href') or '').strip()
+                            if job_url and job_url.lower() not in ('none', 'null', '#'):
+                                hyperlink = f"[View Details]({job_url})\n"  # Markdown format for clickable links
+                                hyperlinks.append(hyperlink)
 
-                        # Combine all hyperlinks in the response text
-                        hyperlink_response = "\n".join(hyperlinks)
-                        if len(clean_text)>150:
-                            # Send the only text of response text
-                            dispatcher.utter_message(text=f"# {clean_text[:130]} ...")
-                        else:
-                            # Send the only text of response text
-                            dispatcher.utter_message(text=f"# {clean_text} ...")
-                        # Send the hyperlinks of response text
-                        dispatcher.utter_message(text=f"{hyperlink_response}")
+                        # Always show full job details directly in chatbot
+                        dispatcher.utter_message(text=f"{clean_text}")
+
+                        # Show clickable details link only when valid URL exists
+                        if hyperlinks:
+                            hyperlink_response = "\n".join(hyperlinks)
+                            dispatcher.utter_message(text=f"{hyperlink_response}")
                 else:
                     if user_intent == 'internship':
                         dispatcher.utter_message(text="Currently, we don't have any internship opportunities available.")

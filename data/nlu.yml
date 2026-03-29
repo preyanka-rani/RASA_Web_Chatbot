@@ -30,6 +30,9 @@ nlu:
 - intent: About Us
   examples: |
     - About Us
+- intent: Our Clients
+  examples: |
+    - Our Clients
 - intent: Clients
   examples: |
     - Clients
