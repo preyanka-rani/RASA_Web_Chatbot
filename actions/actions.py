@@ -63,16 +63,90 @@ def get_db_connection():
 
 DB_CONFIG = 'ba.db'
 
+
+def _clean_text_line(line: str) -> str:
+    return re.sub(r"\s+", " ", line or "").strip()
+
+
+def _format_service_content(raw_text: str) -> str:
+    """Normalize service content so headings, bullets, and paragraphs render cleanly in chat."""
+    if not raw_text:
+        return ""
+
+    lines = raw_text.replace("\r\n", "\n").split("\n")
+    formatted = []
+    previous_blank = False
+
+    for line in lines:
+        current = _clean_text_line(line)
+        if not current:
+            if not previous_blank and formatted:
+                formatted.append("")
+            previous_blank = True
+            continue
+
+        if current.startswith("-"):
+            current = f"- {_clean_text_line(current[1:])}"
+        elif current.startswith("•"):
+            current = f"- {_clean_text_line(current[1:])}"
+
+        if current.endswith(":") and formatted and formatted[-1] != "":
+            formatted.append("")
+
+        formatted.append(current)
+        previous_blank = False
+
+    while formatted and formatted[-1] == "":
+        formatted.pop()
+
+    return "\n".join(formatted)
+
+
+def _chunk_text(text: str, max_chars: int = 900) -> List[str]:
+    """Split long content by paragraph into chat-friendly chunks."""
+    if not text:
+        return []
+
+    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    chunks: List[str] = []
+    current = ""
+
+    for paragraph in paragraphs:
+        candidate = paragraph if not current else f"{current}\n\n{paragraph}"
+        if len(candidate) <= max_chars:
+            current = candidate
+            continue
+
+        if current:
+            chunks.append(current)
+            current = ""
+
+        if len(paragraph) <= max_chars:
+            current = paragraph
+        else:
+            for i in range(0, len(paragraph), max_chars):
+                chunks.append(paragraph[i:i + max_chars])
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
 class ActionFetchInitialSuggestions(Action):
     def name(self):
         return "action_fetch_initial_suggestions"
 
     def run(self, dispatcher: CollectingDispatcher, tracker, domain):
         # Initial suggestions for new users
-        initial_suggestions = ["Career", "Contact Us", "About Us", "Products", "Services", "Our Clients"]
-
-        # Create buttons for initial suggestions
-        buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in initial_suggestions]
+        buttons = [
+            {"title": "Career", "payload": "/Career"},
+            {"title": "Contact Us", "payload": "/Contact Us"},
+            {"title": "About Us", "payload": "/About Us"},
+            {"title": "Products", "payload": "/Products"},
+            {"title": "Services", "payload": "/Services"},
+            {"title": "Our Clients", "payload": "/Our Clients"},
+            {"title": "Partnership & Collaboration", "payload": "/Partnership_and_Collaboration"}
+        ]
 
         # Send initial message with suggestions
         dispatcher.utter_message(
@@ -535,6 +609,82 @@ class FetchCareerDetailsResponse(Action):
             finally:
                 if conn and conn.is_connected():
                     cursor.close()
+                    conn.close()
+
+        except sqlite3.Error as err:
+            dispatcher.utter_message(text=f"Error: {err}")
+        finally:
+            if connection:
+                cursor.close()
+                connection.close()
+
+        return []
+
+
+class FetchPartnershipCollaborationResponse(Action):
+    def name(self):
+        return "Partnership_and_Collaboration_response"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker, domain):
+        user_intent = tracker.get_intent_of_latest_message()
+        user_query = tracker.latest_message.get('text')
+        session_id = tracker.sender_id
+        connection = None
+        response_text = ""
+
+        try:
+            connection = sqlite3.connect('ba.db')
+            cursor = connection.cursor()
+            cursor.execute("SELECT text FROM nlu_training_data WHERE intent = ?", ("Partnership_and_Collaboration",))
+            result = cursor.fetchone()
+
+            if result and result[0]:
+                response_text = result[0]
+                formatted = _format_service_content(response_text)
+                chunks = _chunk_text(formatted, max_chars=900)
+
+                if chunks:
+                    dispatcher.utter_message(text=chunks[0])
+
+                if len(chunks) > 1:
+                    remaining = "\n\n".join(chunks[1:])
+                    buttons = [
+                        {"title": "See More", "payload": "/see_more_example"},
+                        {"title": "Contact Us", "payload": "/Contact Us"},
+                        {"title": "Home", "payload": "/Home"}
+                    ]
+                    dispatcher.utter_message(text="Explore more Partnership & Collaboration details:", buttons=buttons)
+                    return [SlotSet("remaining_example", remaining), SlotSet("back_button", "Partnership_and_Collaboration")]
+
+                dispatcher.utter_message(
+                    text="Would you like to continue with another option?",
+                    buttons=[
+                        {"title": "Contact Us", "payload": "/Contact Us"},
+                        {"title": "Home", "payload": "/Home"}
+                    ]
+                )
+            else:
+                dispatcher.utter_message(text="Partnership & Collaboration information is currently being updated.")
+                dispatcher.utter_message(
+                    text="Start something new?",
+                    buttons=[{"title": "Home", "payload": "/Home"}]
+                )
+
+            conn = None
+            try:
+                conn = get_db_connection()
+                if conn and conn.is_connected():
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO chatbot_session_info (session_id, user_query, query_intent, query_response, created_at) VALUES (%s, %s, %s, %s, NOW())",
+                        (session_id, user_query, user_intent, (response_text or "")[:500])
+                    )
+                    conn.commit()
+            except Error as e:
+                print(f"MySQL log error: {e}")
+            finally:
+                if conn and conn.is_connected():
+                    cur.close()
                     conn.close()
 
         except sqlite3.Error as err:
@@ -1412,27 +1562,24 @@ class FetchServicesResponse(Action):
 
             if result:
                 response_text, suggestions_json = result
-                dispatcher.utter_message(text=f"We deliver different types of services including {response_text}")
-                # -----------------------------Back To Home------------------------
-                home_buttons = [{"title": "Home", "payload": "/Home"}]
-                # -----------------------------Back To Home------------------------
-                if suggestions_json:
-                    suggestions = json.loads(suggestions_json)
-                    initial_buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions[:5]]
-                    
-                    # Additional "See More" button if there are more than 5 suggestions
-                    if len(suggestions) > 5:
-                        see_more_button = [{"title": "See More", "payload": "/see_more_buttons"}]
-                        initial_buttons.extend(see_more_button)
-                    
-                    initial_buttons.extend(home_buttons)
-                    dispatcher.utter_message(text=f"Discover more about our {user_intent}", buttons=initial_buttons)
-                
-                # Store additional buttons in a slot if necessary
-                if len(suggestions) > 5:
-                    remaining_buttons = [suggestion for suggestion in suggestions[5:]]
-                    remaining_buttons = ','.join(remaining_buttons)
-                    return [SlotSet("remaining_buttons", remaining_buttons),SlotSet("back_button", None)]   
+                dispatcher.utter_message(text="*Our Services*")
+                dispatcher.utter_message(text="We provide end-to-end technology services tailored for public sector, enterprises, and development partners.")
+
+                suggestions = json.loads(suggestions_json) if suggestions_json else []
+                suggestions = [s for s in suggestions if s and s != "Home"]
+
+                if suggestions:
+                    services_summary = "\n".join([f"{idx}. {name}" for idx, name in enumerate(suggestions, 1)])
+                    dispatcher.utter_message(text=f"Available services:\n\n{services_summary}")
+
+                    service_buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions]
+                    service_buttons.append({"title": "Home", "payload": "/Home"})
+                    dispatcher.utter_message(text="Select a service to explore:", buttons=service_buttons)
+                else:
+                    dispatcher.utter_message(
+                        text="No service options are available right now.",
+                        buttons=[{"title": "Home", "payload": "/Home"}]
+                    )
             else:
                 dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
                 dispatcher.utter_message(
@@ -1512,17 +1659,12 @@ class FetchServicesDetailsResponse(Action):
             if result:
                 response_text, suggestions_json = result
 
-                response_text_list =  response_text.split('\n\n')            
-                # Split response_text into first 150 characters and the remaining
-                if len(response_text_list)>8:
-                    response_text_short = '\n\n'.join(response_text_list[:8])
-                    response_text_remaining = '\n\n'.join(response_text_list[8:])
-                else:
-                    response_text_short = response_text
-                    response_text_remaining = None
+                formatted_text = _format_service_content(response_text)
+                chunks = _chunk_text(formatted_text, max_chars=900)
+                response_text_short = chunks[0] if chunks else formatted_text
+                response_text_remaining = "\n\n".join(chunks[1:]) if len(chunks) > 1 else None
 
-                # dispatcher.utter_message(text=f"{response_text_short}...")
-                dispatcher.utter_message(text=f"{response_text_short}")
+                dispatcher.utter_message(text=f"*{user_intent}*\n\n{response_text_short}")
 
                 # -----------------------------Back To Services------------------------
                 Services_Back_home_buttons = [{"title": "Back", "payload": "/Services"},{"title": "Home", "payload": "/Home"}]
@@ -1607,9 +1749,19 @@ class ActionShowRemainingExample(Action):
             back_home_buttons = [{"title":"Home", "payload":"/Home"}]
 
         if remaining_example:
-            dispatcher.utter_message(text=f"Here are more example for you \n\n{remaining_example}")
-            dispatcher.utter_message(text=f"Need to go back or start something new?", buttons=back_home_buttons)
-            return []
+            chunks = _chunk_text(_format_service_content(remaining_example), max_chars=900)
+            if chunks:
+                dispatcher.utter_message(text=chunks[0])
+
+            if len(chunks) > 1:
+                next_remaining = "\n\n".join(chunks[1:])
+                more_buttons = [{"title": "See More", "payload": "/see_more_example"}]
+                more_buttons.extend(back_home_buttons)
+                dispatcher.utter_message(text="Explore more details:", buttons=more_buttons)
+                return [SlotSet("remaining_example", next_remaining)]
+
+            dispatcher.utter_message(text="Need to go back or start something new?", buttons=back_home_buttons)
+            return [SlotSet("remaining_example", None)]
         else:
             dispatcher.utter_message(text="There are no more options available.")
             return []
@@ -1628,6 +1780,11 @@ class ActionShowRemainingButtons(Action):
             back_home_buttons = [{"title":"Back", "payload":f"/{back_button}"},{"title":"Home", "payload":"/Home"}]
         else:
             back_home_buttons = [{"title":"Home", "payload":"/Home"}]
+
+        if not remaining_buttons:
+            dispatcher.utter_message(text="There are no more options available.")
+            return []
+
         remaining_buttons = remaining_buttons.split(',')
         buttons = [{"title": button, "payload": f"/{button}"} for button in remaining_buttons]
         buttons.extend(back_home_buttons)

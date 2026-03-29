@@ -179,6 +179,8 @@ def generate_stories():
             intent = row[0]
             if intent == 'Career':
                 action = 'Career_response'
+            elif intent == 'Partnership_and_Collaboration':
+                action = 'Partnership_and_Collaboration_response'
             elif intent in ('job_circular', 'internship'):
                 action = 'Circular_response'
             elif intent == 'Contact Us':
@@ -228,6 +230,7 @@ def generate_domain():
             'action_fetch_initial_suggestions',
             'Career_response',
             'Career_details_response',
+            'Partnership_and_Collaboration_response',
             'Circular_response',
             'contact_us_response',
             'contact_details_response',
@@ -319,6 +322,7 @@ def data_insert_from_api():
     our_mission_url = f"{BASE_URL}/api/our-mission"
     home_url = f"{BASE_URL}/api/home?populate=deep"
     clients_page_url = f"{BASE_URL}/api/clinets-page"
+    partnerships_url = f"{BASE_URL}/api/partnerships-and-collaboration?populate=*"
     contact_url = f"{BASE_URL}/api/contact?populate[contactHeader][populate]=*&populate[officeLocation][populate]=*"
     job_circular_url = f"{EBS_BASE_URL}/api/v1/job-circulars"
 
@@ -357,6 +361,7 @@ def data_insert_from_api():
     mission_data = fetch_api_safe(our_mission_url, "our-mission")
     home_data = fetch_api_safe(home_url, "home")
     clients_page_data = fetch_api_safe(clients_page_url, "clinets-page")
+    partnerships_data = fetch_api_safe(partnerships_url, "partnerships-and-collaboration")
     contact_data = fetch_api_safe(contact_url, "contact")
     job_circular_data = fetch_api_safe(job_circular_url, "job-circulars")
 
@@ -600,6 +605,133 @@ def data_insert_from_api():
         print(f"[OK] Clients: {len(client_names)} clients categorized")
     except Exception as e:
         print(f"[ERROR] Clients: {e}")
+        db.rollback()
+
+    # ========================= PARTNERSHIP & COLLABORATION SECTION =========================
+    try:
+        partnership_text_parts = []
+        pdata = safe_get(partnerships_data, 'data')
+
+        def normalize_text(value):
+            """Normalize mixed rich/plain text fields from API."""
+            if isinstance(value, list):
+                value = extract_rich_text(value)
+            else:
+                value = remove_html_tags(str(value or ""))
+
+            value = str(value or "")
+            value = re.sub(r"\r\n?", "\n", value)
+            value = re.sub(r"[ \t]+", " ", value)
+            value = re.sub(r"\n{3,}", "\n\n", value)
+            return value.strip()
+
+        def add_section(title, body):
+            title = normalize_text(title)
+            body = normalize_text(body)
+            if title and body:
+                partnership_text_parts.append(f"{title}\n{body}")
+            elif title:
+                partnership_text_parts.append(title)
+            elif body:
+                partnership_text_parts.append(body)
+
+        if isinstance(pdata, dict) and pdata:
+            # Header
+            hdr = safe_get(pdata, 'imageHeader')
+            if isinstance(hdr, dict):
+                add_section(
+                    safe_get(hdr, 'title', default='Partnership & Collaboration'),
+                    safe_get(hdr, 'description', default='')
+                )
+
+            # Intro description
+            intro_desc = normalize_text(safe_get(pdata, 'description', default=''))
+            if intro_desc:
+                partnership_text_parts.append(f"Overview\n{intro_desc}")
+
+            # How we can help
+            how_help = safe_get(pdata, 'howWeCanHelp')
+            if isinstance(how_help, dict):
+                add_section(
+                    safe_get(how_help, 'title', default='How We Can Help'),
+                    safe_get(how_help, 'richDesc', default=[])
+                )
+
+            help_options = safe_get(pdata, 'helpTextOptions', default=[])
+            if isinstance(help_options, list) and help_options:
+                lines = ["Key Support Areas:"]
+                for item in help_options:
+                    t = normalize_text(safe_get(item, 'title', default=''))
+                    d = normalize_text(safe_get(item, 'richDesc', default=[]))
+                    if t and d:
+                        lines.append(f"- {t}: {d}")
+                    elif t:
+                        lines.append(f"- {t}")
+                partnership_text_parts.append("\n".join(lines))
+
+            # Trusted partner block + stats
+            trusted = safe_get(pdata, 'trustedPartner')
+            if isinstance(trusted, dict):
+                add_section(
+                    safe_get(trusted, 'title', default='What Makes Us a Trusted Partner'),
+                    safe_get(trusted, 'richDesc', default=[])
+                )
+
+            stats = safe_get(pdata, 'trustedPartnerStats', default=[])
+            if isinstance(stats, list) and stats:
+                stat_lines = ["Trusted Partner Highlights:"]
+                for st in stats:
+                    st_t = normalize_text(safe_get(st, 'title', default=''))
+                    st_d = normalize_text(safe_get(st, 'description', default=[]))
+                    if st_t and st_d:
+                        stat_lines.append(f"- {st_t}: {st_d}")
+                    elif st_t:
+                        stat_lines.append(f"- {st_t}")
+                partnership_text_parts.append("\n".join(stat_lines))
+
+            # Track record
+            track = safe_get(pdata, 'trackRecordTexts', default=[])
+            if isinstance(track, list) and track:
+                tr_lines = ["Our Track Record:"]
+                for tr in track:
+                    tr_d = normalize_text(safe_get(tr, 'description', default=[]))
+                    if tr_d:
+                        tr_lines.append(f"- {tr_d}")
+                partnership_text_parts.append("\n".join(tr_lines))
+
+            # Collaboration model
+            collab = safe_get(pdata, 'collaborateWithYou')
+            if isinstance(collab, dict):
+                add_section(
+                    safe_get(collab, 'title', default='How We Can Collaborate With You'),
+                    safe_get(collab, 'richDesc', default=[])
+                )
+
+            collab_opts = safe_get(pdata, 'collaborateOptions', default=[])
+            if isinstance(collab_opts, list) and collab_opts:
+                co_lines = ["Partnership Models:"]
+                for co in collab_opts:
+                    co_t = normalize_text(safe_get(co, 'title', default=''))
+                    co_d = normalize_text(safe_get(co, 'description', default=[]))
+                    if co_t and co_d:
+                        co_lines.append(f"- {co_t}: {co_d}")
+                    elif co_t:
+                        co_lines.append(f"- {co_t}")
+                partnership_text_parts.append("\n".join(co_lines))
+
+            conclusion = normalize_text(safe_get(pdata, 'conclusion', default=''))
+            if conclusion:
+                partnership_text_parts.append(f"Conclusion\n{conclusion}")
+
+        partnership_text = "\n\n".join([p for p in partnership_text_parts if p and p.strip()])
+        if not partnership_text:
+            partnership_text = "Partnership & Collaboration information is currently being updated."
+
+        cursor.execute(insert_query, ("Partnership_and_Collaboration", partnership_text, End_Suggestions))
+        db.commit()
+        print("[OK] Partnership & Collaboration: content inserted")
+    except Exception as e:
+        print(f"[ERROR] Partnership & Collaboration: {e}")
         db.rollback()
 
     # ========================= CAREER SECTION =========================
@@ -986,6 +1118,44 @@ def data_insert_from_api():
         service_names = []
         service_details_map = {}
 
+        def to_text(value):
+            if isinstance(value, list):
+                return extract_rich_text(value)
+            if isinstance(value, str):
+                return remove_html_tags(value)
+            if value is None:
+                return ""
+            return remove_html_tags(str(value))
+
+        def object_to_text(obj):
+            if not isinstance(obj, dict):
+                return ""
+            t = to_text(safe_get(obj, 'title', default=''))
+            s = to_text(safe_get(obj, 'subtitle', default=''))
+            d = to_text(safe_get(obj, 'description', default='')) or to_text(safe_get(obj, 'richDesc', default=''))
+            chunks = [x for x in [t, s, d] if x]
+            return "\n".join(chunks)
+
+        def list_points(items):
+            points = []
+            if not isinstance(items, list):
+                return points
+            for item in items:
+                if isinstance(item, dict):
+                    title = to_text(safe_get(item, 'title', default='')) or to_text(safe_get(item, 'featureOption', default=''))
+                    desc = to_text(safe_get(item, 'description', default='')) or to_text(safe_get(item, 'richDesc', default='')) or to_text(safe_get(item, 'points', default=''))
+                    if title and desc and desc != title:
+                        points.append(f"{title}: {desc}")
+                    elif title:
+                        points.append(title)
+                    elif desc:
+                        points.append(desc)
+                else:
+                    val = to_text(item)
+                    if val:
+                        points.append(val)
+            return points
+
         for service_name, sdata in services_data.items():
             if not sdata:
                 continue
@@ -994,13 +1164,9 @@ def data_insert_from_api():
                 continue
 
             description = ""
+            sections = []
 
-            # Primary: description field directly on data
-            desc = safe_get(sd, 'description', default='')
-            if desc:
-                description = extract_rich_text(desc) if isinstance(desc, list) else remove_html_tags(str(desc))
-
-            # Also get header info
+            # Header + core overview
             ih = safe_get(sd, 'imageHeader')
             if ih:
                 title = safe_get(ih, 'title', default='')
@@ -1010,10 +1176,80 @@ def data_insert_from_api():
                     header = title
                 if subtitle:
                     header += f"\n{subtitle}"
-                if header and description:
-                    description = f"{header}\n\n{description}"
-                elif header:
-                    description = header
+                if header:
+                    sections.append(header)
+
+            overview = to_text(safe_get(sd, 'description', default=''))
+            if overview:
+                sections.append(overview)
+
+            # Important descriptive blocks
+            for block_key in [
+                'whyCyberSecurity', 'conclusion', 'managedServicesDesc', 'specialServiceDesc_1',
+                'specialServiceDesc_2', 'coCreationConclusion', 'coCreaConclusion', 'aiCoreDesc'
+            ]:
+                block_text = to_text(safe_get(sd, block_key, default=''))
+                if block_text:
+                    sections.append(block_text)
+
+            for block_obj in [
+                'APIIntePartnerDesc', 'ETLIntePartnerDesc', 'migrationImageDesc',
+                'aiAtCoreEvery', 'coCreationDesc', 'coCreationDescImage', 'tech_info'
+            ]:
+                obj_text = object_to_text(safe_get(sd, block_obj))
+                if obj_text:
+                    sections.append(obj_text)
+
+            # Bullet-style detail sections from cards/lists
+            list_mappings = [
+                ('servicesCard', 'Service Offerings'),
+                ('servicesCards', 'Service Offerings'),
+                ('ourClientsCards', 'Client Scope'),
+                ('migrationOptions', 'Migration Options'),
+                ('keyFeatures', 'Key Features'),
+                ('weDevPoints', 'What We Develop'),
+                ('aiPoints', 'AI Capabilities'),
+                ('AICorePoints', 'AI Core Capabilities'),
+                ('coCreationPoints', 'Co-Creation Approach'),
+                ('coCreationCards', 'Co-Creation Approach'),
+                ('weBuildCards', 'What We Build'),
+                ('keyFeatureCards', 'Key Features'),
+                ('tools_tech', 'Tools & Technologies'),
+                ('devOpsServices', 'DevOps Services'),
+                ('forDevopsOptions', 'Why DevOps'),
+                ('specialServiceCards', 'Special Services'),
+                ('specialServiceCards_2', 'Special Services'),
+                ('systemIntegration', 'System Integration'),
+                ('techUsedGrids', 'Technologies Used'),
+                ('whyChooseCards', 'Why Choose This Service'),
+                ('ServicesGrids', 'Support Services'),
+                ('techPoints', 'Technical Support Coverage'),
+            ]
+
+            for key, label in list_mappings:
+                pts = list_points(safe_get(sd, key, default=[]))
+                if pts:
+                    max_items = 12 if len(pts) > 12 else len(pts)
+                    sec = f"{label}:\n" + "\n".join([f"- {p}" for p in pts[:max_items]])
+                    if len(pts) > max_items:
+                        sec += f"\n- ...and {len(pts) - max_items} more"
+                    sections.append(sec)
+
+            # Managed service flagship stories (nested structure)
+            flagship = safe_get(sd, 'flagshipStories', default=[])
+            if isinstance(flagship, list) and flagship:
+                story_lines = []
+                for st in flagship:
+                    td = object_to_text(safe_get(st, 'titleDesc'))
+                    if td:
+                        story_lines.append(td)
+                    grids = list_points(safe_get(st, 'storiesGrids', default=[]))
+                    for g in grids[:6]:
+                        story_lines.append(f"- {g}")
+                if story_lines:
+                    sections.append("Flagship Stories:\n" + "\n".join(story_lines[:20]))
+
+            description = "\n\n".join([s for s in sections if s and s.strip()])
 
             if description and description.strip():
                 service_names.append(service_name)

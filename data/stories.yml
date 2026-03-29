@@ -80,6 +80,11 @@ stories:
   - intent: Other Clients
   - action: Clients_details_response
 
+- story: Partnership_and_Collaboration_story
+  steps:
+  - intent: Partnership_and_Collaboration
+  - action: Partnership_and_Collaboration_response
+
 - story: job_circular_story
   steps:
   - intent: job_circular

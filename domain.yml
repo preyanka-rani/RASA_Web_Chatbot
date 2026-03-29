@@ -3,6 +3,7 @@ actions:
 - action_fetch_initial_suggestions
 - Career_response
 - Career_details_response
+- Partnership_and_Collaboration_response
 - Circular_response
 - contact_us_response
 - contact_details_response
@@ -35,6 +36,7 @@ intents:
 - Bank & Financial Clients
 - International Partners
 - Other Clients
+- Partnership_and_Collaboration
 - job_circular
 - internship
 - Hiring Process

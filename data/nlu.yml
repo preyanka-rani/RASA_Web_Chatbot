@@ -48,6 +48,9 @@ nlu:
 - intent: Other Clients
   examples: |
     - Other Clients
+- intent: Partnership_and_Collaboration
+  examples: |
+    - Partnership_and_Collaboration
 - intent: job_circular
   examples: |
     - job_circular
