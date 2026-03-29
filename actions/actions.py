@@ -379,9 +379,6 @@ class FetchCircularResponse(Action):
                     for text in response_text:                       
                         # Parse HTML response
                         soup = BeautifulSoup(text, "html.parser")
-                        # Get readable text (preserve simple line breaks)
-                        clean_text = soup.get_text(separator="\n", strip=True)
-                        clean_text = re.sub(r"\n{3,}", "\n\n", clean_text)
 
                         # Keep only valid links; API sometimes returns null URLs
                         links = soup.find_all("a", href=True)
@@ -393,8 +390,20 @@ class FetchCircularResponse(Action):
                                 hyperlink = f"[View Details]({job_url})\n"  # Markdown format for clickable links
                                 hyperlinks.append(hyperlink)
 
-                        # Always show full job details directly in chatbot
-                        dispatcher.utter_message(text=f"{clean_text}")
+                        # Show title only (bold), no description snippet.
+                        display_title = None
+                        first_link = soup.find("a", href=True)
+                        if first_link and first_link.get_text(strip=True):
+                            display_title = first_link.get_text(strip=True)
+
+                        if not display_title:
+                            # Fallback when anchor is not available in content.
+                            plain_lines = [ln.strip() for ln in soup.get_text(separator="\n", strip=True).split("\n") if ln.strip()]
+                            if plain_lines:
+                                display_title = plain_lines[0]
+
+                        if display_title:
+                            dispatcher.utter_message(text=f"**{display_title}**")
 
                         # Show clickable details link only when valid URL exists
                         if hyperlinks:

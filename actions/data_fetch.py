@@ -613,6 +613,10 @@ def data_insert_from_api():
                 circular_type = job.get('circular_type', 'job_circular')
                 job_title = job.get('job_title', '')
                 url = job.get('url')
+                job_id = job.get('id')
+                if (not url or str(url).strip().lower() in ('none', 'null', '#')) and job_id:
+                    # API returns null url for many jobs; build website details route from job id.
+                    url = f"https://ba-systems.com/job-details/{job_id}"
                 job_context = job.get('job_context', '')
                 if url and str(url).strip() and str(url).strip().lower() not in ('none', 'null', '#'):
                     job_info_grouped[circular_type].append(
