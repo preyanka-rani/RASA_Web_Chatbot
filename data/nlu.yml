@@ -90,6 +90,9 @@ nlu:
 - intent: EBS
   examples: |
     - EBS
+- intent: Digital Corporate Banking
+  examples: |
+    - Digital Corporate Banking
 - intent: GIS Collateral Databank
   examples: |
     - GIS Collateral Databank

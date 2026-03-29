@@ -150,6 +150,11 @@ stories:
   - intent: EBS
   - action: Products_details_response
 
+- story: Digital Corporate Banking_story
+  steps:
+  - intent: Digital Corporate Banking
+  - action: Products_details_response
+
 - story: GIS Collateral Databank_story
   steps:
   - intent: GIS Collateral Databank

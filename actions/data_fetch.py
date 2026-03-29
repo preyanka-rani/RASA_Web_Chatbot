@@ -925,6 +925,11 @@ def data_insert_from_api():
             if conclusion:
                 extra_info.append({"section": "Summary", "title": "Conclusion", "description": remove_html_tags(str(conclusion))})
 
+            # Fallback for sparse APIs (e.g., p-digital-corpo-banking currently returns publishStatus only)
+            if product_name == "Digital Corporate Banking" and not (title or description or features or modules):
+                title = "Digital Corporate Banking"
+                description = "Digital Corporate Banking solution details will be published soon. Please use View Details or contact us for the latest information."
+
             # Only add product if we have meaningful content
             if title or description or features or modules:
                 product_names.append(product_name)
