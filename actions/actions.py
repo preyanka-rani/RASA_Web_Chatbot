@@ -366,11 +366,6 @@ class FetchCircularResponse(Action):
             cursor.execute(query, (user_intent,))
             result = cursor.fetchone()
 
-            # Fetch the response and suggestions from the 'nlu_training_data' table based on Subscribe Job Announcement
-            query = "SELECT intent, text FROM nlu_training_data WHERE intent = ?"
-            cursor.execute(query, ("Subscribe Job Announcement",))
-            Subscribe_result = cursor.fetchone()
-
             if result:
                 #Get response text and suggestions from result
                 response_text, suggestions_json = result
@@ -415,40 +410,11 @@ class FetchCircularResponse(Action):
                     elif user_intent =='job_circular':
                         dispatcher.utter_message(text="Currently, We don't have any job opportunities available.")
 
-            if Subscribe_result:
-                #Get response text and intent from Subscribe_result
-                intent, response_text = Subscribe_result
-
-                # Parse HTML response
-                soup = BeautifulSoup(response_text, "html.parser")
-                #Get only text
-                clean_text = soup.get_text()
-
-                # If there are links, turn them into Hyperlinks
-                links = soup.find_all("a")
-                hyperlinks = []
-                for idx, link in enumerate(links):
-                    job_title = link.get_text()  # Get the job title text
-                    job_url = link['href']  # Get the URL
-                    hyperlink = f"[{job_title}]({job_url})\n"  # Markdown format for clickable links
-                    hyperlinks.append(hyperlink)
-
-                # Combine all hyperlinks in the response text
-                hyperlink_response = "\n".join(hyperlinks)
-
-                # Send the response text with hyperlinks
-                dispatcher.utter_message(text=f"Would you like to stay updated with the latest job announcements? {hyperlink_response}")
-
-                # -----------------------------Back To The Career Suggestions------------------------
-                Career_buttons = [{"title": "Back", "payload": "/Career"}]
-                # -----------------------------Back To The Career Suggestions------------------------
-                
-                # Send suggestions if available
-                if suggestions_json:
-                    suggestions = json.loads(suggestions_json)  
-                    buttons = [{"title": suggestion, "payload": f"/{suggestion}"} for suggestion in suggestions]
-                    Career_buttons.extend(buttons)
-                    dispatcher.utter_message(text="Need to go back or start something new?", buttons=Career_buttons)
+                Career_buttons = [
+                    {"title": "Back", "payload": "/Career"},
+                    {"title": "Home", "payload": "/Home"}
+                ]
+                dispatcher.utter_message(text="Need to go back or start something new?", buttons=Career_buttons)
             else:
                 dispatcher.utter_message(text="Sorry, I don't know how to respond to that.")
                 dispatcher.utter_message(
