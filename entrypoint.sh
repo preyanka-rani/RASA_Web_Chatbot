@@ -1,55 +1,89 @@
 #!/bin/sh
 
-# Remove default nginx config (if any) and start nginx
-nginx -t 2>/dev/null && nginx
-echo "nginx started"
+set -eu
 
-# Run the Python file
-python3 actions/data_fetch.py
+LATEST_MODEL_FILE="/tmp/latest_model_path"
+RASA_PID=""
 
-# Start Rasa action server in the background
-rasa run actions &
-
-# Wait for a few seconds to ensure the action server is up
-sleep 15
-
-# Specify the folder path
-FOLDER_PATH="models"
-
-# Check if the folder exists
-if [ -d "$FOLDER_PATH" ]; then
-  # Delete all files in the folder
-  rm -f "$FOLDER_PATH"/*
-  echo "All files have been deleted from $FOLDER_PATH."
-else
-  echo "Folder does not exist."
-fi
-
-# Train the Rasa model
-rasa train
-
-# Start Rasa server with API enabled
-rasa run --enable-api &
-
-# Function to start Rasa actions, delete old models, and train the model
-run_rasa_tasks() {
-  echo "Running Rasa tasks at $(date)"
-  # Run the Python file
-  python3 actions/data_fetch.py
-  # Add any additional Rasa tasks here
+cleanup() {
+  if [ -n "$RASA_PID" ] && kill -0 "$RASA_PID" 2>/dev/null; then
+    kill "$RASA_PID"
+    wait "$RASA_PID" 2>/dev/null || true
+  fi
 }
 
-# Infinite loop to check the time and execute tasks
-while true; do
-  # Get the current time in Dhaka timezone (Asia/Dhaka) in 24-hour format
-  current_time=$(TZ="Asia/Dhaka" date -d "+6 hours" +"%H:%M")
-  # echo  "at $current_time Dhaka time"
-  # Check if the current time matches 01:00 (1:00 AM in 24-hour format)
-  if [ "$current_time" = "01:00" ]; then
-    echo "Executing Rasa tasks at $current_time Dhaka time"
-    run_rasa_tasks
-    # Wait for 65 seconds to avoid repeated execution within the same minute
-    sleep 65
+trap cleanup INT TERM
+
+refresh_and_train_model() {
+  echo "[$(date)] Starting data refresh and training"
+
+  python3 actions/data_fetch.py
+
+  mkdir -p models
+  rasa train
+
+  latest_model=$(ls -1t models/*.tar.gz 2>/dev/null | head -n 1 || true)
+  if [ -z "$latest_model" ]; then
+    echo "[$(date)] ERROR: No trained model found in models/"
+    return 1
   fi
-  sleep 1
+
+  echo "$latest_model" > "$LATEST_MODEL_FILE"
+  echo "[$(date)] Training complete. Latest model: $latest_model"
+}
+
+reload_model() {
+  model_path="$1"
+  echo "[$(date)] Reloading model in running Rasa server: $model_path"
+
+  python3 - "$model_path" <<'PY'
+import json
+import sys
+
+import requests
+
+model_file = sys.argv[1]
+url = "http://127.0.0.1:5005/model"
+payload = {"model_file": model_file}
+
+response = requests.put(url, json=payload, timeout=60)
+if response.status_code >= 300:
+    print(f"Model reload failed ({response.status_code}): {response.text}")
+    sys.exit(1)
+
+print(f"Model reload successful ({response.status_code})")
+PY
+}
+
+refresh_and_train_model
+
+initial_model=$(cat "$LATEST_MODEL_FILE")
+echo "[$(date)] Starting Rasa with model: $initial_model"
+rasa run --enable-api --model "$initial_model" -i 0.0.0.0 -p 5005 &
+RASA_PID=$!
+
+last_run_date=""
+
+while kill -0 "$RASA_PID" 2>/dev/null; do
+  dhaka_time=$(TZ="Asia/Dhaka" date +"%H:%M")
+  dhaka_date=$(TZ="Asia/Dhaka" date +"%F")
+
+  if [ "$dhaka_time" = "01:00" ] && [ "$dhaka_date" != "$last_run_date" ]; then
+    echo "[$(date)] Scheduled model update at 01:00 Asia/Dhaka"
+
+    if refresh_and_train_model; then
+      new_model=$(cat "$LATEST_MODEL_FILE")
+      if ! reload_model "$new_model"; then
+        echo "[$(date)] WARNING: New model trained but live reload failed. Rasa keeps previous model."
+      fi
+    else
+      echo "[$(date)] WARNING: Scheduled training failed. Rasa keeps previous model."
+    fi
+
+    last_run_date="$dhaka_date"
+  fi
+
+  sleep 30
 done
+
+wait "$RASA_PID"
