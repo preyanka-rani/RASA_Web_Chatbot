@@ -64,7 +64,7 @@ socketio:
     - "https://kb-ml.oss.net.bd/"
 ```
 ## Database Configuration
-Add DB credentials through .env or directly in docker-compose.yml:
+Add DB credentials through `.env` (recommended):
 ```yaml
 environment:
   - DATABASE_HOST=10.10.100.39
@@ -73,6 +73,12 @@ environment:
   - DATABASE_PASSWORD=E4Lds0kuFZrtTbi
   - DATABASE_NAME=chatbotdb
 
+```
+
+Create `.env` from `.env.example`:
+
+```bash
+cp .env.example .env
 ```
 ## rasa_chatbot.html
 Example frontend integration using Rasa Webchat:
@@ -133,3 +139,102 @@ Use rasa_chatbot.html snippet in your web application.
 
 
 http://localhost:7900/rasa_chatbot.html
+
+---
+
+## Production Deployment (ba-systems.com)
+
+### 1) Server prerequisites
+
+```bash
+sudo apt update
+sudo apt install -y docker.io docker-compose-plugin nginx certbot python3-certbot-nginx
+sudo systemctl enable --now docker nginx
+```
+
+### 2) Configure chatbot environment
+
+```bash
+cd /path/to/ba_chat_bot
+cp .env.example .env
+# edit .env with real DB credentials
+```
+
+### 3) Run chatbot stack
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+### 4) Reverse proxy to chatbot container
+
+Create `/etc/nginx/sites-available/chatbot.ba-systems.com`:
+
+```nginx
+server {
+    listen 80;
+    server_name chatbot.ba-systems.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:7900;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /socket.io/ {
+        proxy_pass http://127.0.0.1:7900;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
+```
+
+Enable config:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/chatbot.ba-systems.com /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+### 5) Enable SSL
+
+```bash
+sudo certbot --nginx -d chatbot.ba-systems.com
+```
+
+### 6) Embed in ba-systems.com website
+
+Use this script in the website and set chatbot host explicitly:
+
+```html
+<script>
+  window.CHATBOT_SOCKET_URL = "https://chatbot.ba-systems.com";
+</script>
+<script src="https://chatbot.ba-systems.com/rasa_chatbot.html" defer></script>
+```
+
+If you inline widget config directly, keep:
+
+- `socketUrl: "https://chatbot.ba-systems.com"`
+- `socketPath: "/socket.io/"`
+- `initPayload: "/initial"`
+
+### 7) Health checks
+
+```bash
+curl -i "https://chatbot.ba-systems.com/socket.io/?EIO=4&transport=polling"
+docker compose logs -f rasa
+docker compose logs -f action_server
+```
+
+Expected: Socket.IO endpoint returns a `sid` payload.

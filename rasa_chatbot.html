@@ -9,7 +9,13 @@
     </style>
     <script>
         // localStorage.clear();
+        const DEFAULT_CHATBOT_SOCKET_URL = "https://kb-ml.oss.net.bd/";
+
         function resolveSocketUrl() {
+            if (window.CHATBOT_SOCKET_URL) {
+                return window.CHATBOT_SOCKET_URL;
+            }
+
             // When opened as file://, browser has no valid host/port for Socket.IO.
             if (window.location.protocol === "file:") {
                 return "http://localhost:7900";
@@ -19,7 +25,8 @@
                 return window.location.protocol + "//" + window.location.hostname + ":" + window.location.port;
             }
 
-            return window.location.protocol + "//" + window.location.hostname;
+            // On production embed, use the published chatbot host.
+            return DEFAULT_CHATBOT_SOCKET_URL;
         }
         
         !(function () {
