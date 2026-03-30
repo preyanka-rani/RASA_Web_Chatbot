@@ -107,6 +107,36 @@ def _chunk_text(text: str, max_chars: int = 900) -> List[str]:
     if not text:
         return []
 
+    def _split_long_paragraph(paragraph: str, limit: int) -> List[str]:
+        """Split a long paragraph without cutting words mid-way."""
+        chunks: List[str] = []
+        remaining = paragraph.strip()
+
+        while len(remaining) > limit:
+            window = remaining[:limit + 1]
+
+            # Prefer sentence boundary, then line break, then whitespace.
+            cut = max(window.rfind('. '), window.rfind('? '), window.rfind('! '))
+            if cut != -1 and cut >= int(limit * 0.55):
+                part = remaining[:cut + 1].strip()
+            else:
+                cut = window.rfind('\n')
+                if cut != -1 and cut >= int(limit * 0.55):
+                    part = remaining[:cut].strip()
+                else:
+                    cut = window.rfind(' ')
+                    if cut == -1 or cut < int(limit * 0.4):
+                        cut = limit
+                    part = remaining[:cut].strip()
+
+            if part:
+                chunks.append(part)
+            remaining = remaining[len(part):].lstrip()
+
+        if remaining:
+            chunks.append(remaining)
+        return chunks
+
     paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
     chunks: List[str] = []
     current = ""
@@ -124,8 +154,7 @@ def _chunk_text(text: str, max_chars: int = 900) -> List[str]:
         if len(paragraph) <= max_chars:
             current = paragraph
         else:
-            for i in range(0, len(paragraph), max_chars):
-                chunks.append(paragraph[i:i + max_chars])
+            chunks.extend(_split_long_paragraph(paragraph, max_chars))
 
     if current:
         chunks.append(current)
@@ -641,7 +670,8 @@ class FetchPartnershipCollaborationResponse(Action):
             if result and result[0]:
                 response_text = result[0]
                 formatted = _format_service_content(response_text)
-                chunks = _chunk_text(formatted, max_chars=900)
+                # Keep first response larger so user gets more context immediately.
+                chunks = _chunk_text(formatted, max_chars=1500)
 
                 if chunks:
                     dispatcher.utter_message(text=chunks[0])
@@ -1749,6 +1779,12 @@ class ActionShowRemainingExample(Action):
             back_home_buttons = [{"title":"Home", "payload":"/Home"}]
 
         if remaining_example:
+            # For partnership flow, show all remaining content in a single follow-up.
+            if back_button == "Partnership_and_Collaboration":
+                dispatcher.utter_message(text=_format_service_content(remaining_example))
+                dispatcher.utter_message(text="Need to go back or start something new?", buttons=back_home_buttons)
+                return [SlotSet("remaining_example", None)]
+
             chunks = _chunk_text(_format_service_content(remaining_example), max_chars=900)
             if chunks:
                 dispatcher.utter_message(text=chunks[0])
