@@ -29,6 +29,7 @@ services:
     image: rasa/rasa:3.1.0  # Use the Rasa SDK image for the actions server
     volumes:
       - ./actions:/app/actions  # Mounts the custom actions directory
+      - ./ba.db:/app/ba.db
     ports:
       - "5056:5055"  # Expose actions server port
     environment:
