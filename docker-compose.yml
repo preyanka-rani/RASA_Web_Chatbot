@@ -26,7 +26,11 @@ services:
       - rasa_network
 
   action_server:
-    image: rasa/rasa:3.1.0  # Use the Rasa SDK image for the actions server
+    build:
+      context: .
+      dockerfile: Dockerfile
+    entrypoint: []
+    command: rasa run actions
     volumes:
       - ./actions:/app/actions  # Mounts the custom actions directory
       - ./ba.db:/app/ba.db
