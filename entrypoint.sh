@@ -28,6 +28,10 @@ refresh_and_train_model() {
     return 1
   fi
 
+  latest_model_file=$(basename "$latest_model")
+  # Keep only the newest model archive to avoid model folder bloat.
+  find models -maxdepth 1 -type f -name '*.tar.gz' ! -name "$latest_model_file" -delete
+
   echo "$latest_model" > "$LATEST_MODEL_FILE"
   echo "[$(date)] Training complete. Latest model: $latest_model"
 }

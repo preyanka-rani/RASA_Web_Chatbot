@@ -161,6 +161,13 @@ def _chunk_text(text: str, max_chars: int = 900) -> List[str]:
 
     return chunks
 
+
+def _strip_leading_numbering(text: str) -> str:
+    """Remove leading numeric prefixes like '1.' or '2)' from list text."""
+    if not text:
+        return ""
+    return re.sub(r"^\s*\d+[\.)]\s*", "", text).strip()
+
 class ActionFetchInitialSuggestions(Action):
     def name(self):
         return "action_fetch_initial_suggestions"
@@ -211,10 +218,15 @@ class FetchResponseFromDB(Action):
 
             if result:
                 response_text, suggestions_json = result
-                # Split response_text into first 150 characters and the remaining
-                if len(response_text)>200:
+                # Keep full client listing visible without redundant "See More".
+                if user_intent == "Our Clients":
+                    response_text_short = response_text
+                    response_text_remaining = None
+                    dispatcher.utter_message(text=f"{response_text_short}")
+                # Split long response_text and keep only true remaining content.
+                elif len(response_text) > 200:
                     response_text_short = response_text[:150]
-                    response_text_remaining = response_text
+                    response_text_remaining = response_text[150:]
                     dispatcher.utter_message(text=f"{response_text_short}...")
                 else:
                     response_text_short = response_text
@@ -364,6 +376,10 @@ class FetchCareerResponse(Action):
                         suggestions = json.loads(suggestions_json)  # Convert back to list
 
                         buttons = [{"title":' '.join(word.capitalize() for word in suggestion.split('_')), "payload": f"/{suggestion}"} for suggestion in suggestions]
+                        buttons.extend([
+                            {"title": "Back", "payload": "/Home"},
+                            {"title": "Home", "payload": "/Home"}
+                        ])
                         dispatcher.utter_message(text="Please choose what you'd like to explore next:", buttons=buttons)
                 #Execute this block if there don't have any job circular or internship
                 else:
@@ -1433,7 +1449,7 @@ class FetchProductsDetailsResponse(Action):
                     msg1 += f"\n_{subtitle}_"
                 if description:
                     # Keep full description for Digital Corporate Banking; trim others.
-                    if user_intent == "Digital Corporate Banking":
+                    if user_intent in ["Digital Corporate Banking", "QueuePro"]:
                         desc_display = description
                     else:
                         desc_display = description[:500] + "..." if len(description) > 500 else description
@@ -1459,16 +1475,14 @@ class FetchProductsDetailsResponse(Action):
                 # ---- Message 3: Modules (if available) ----
                 if modules:
                     mod_msg = " *Modules:*\n"
-                    for m in modules[:12]:
+                    for m in modules:
                         mod_msg += f"\n• {m}"
-                    if len(modules) > 12:
-                        mod_msg += f"\n\n...and {len(modules) - 12} more modules"
                     dispatcher.utter_message(text=mod_msg)
 
                 # ---- Message 4: Highlights (if available) ----
                 if highlights:
                     hi_msg = " *Highlights:*\n"
-                    for h in highlights[:8]:
+                    for h in highlights:
                         hi_msg += f"\n• {h}"
                     dispatcher.utter_message(text=hi_msg)
 
@@ -1476,7 +1490,8 @@ class FetchProductsDetailsResponse(Action):
                 if how_it_works:
                     hw_msg = " *How It Works:*\n"
                     for i, step in enumerate(how_it_works, 1):
-                        hw_msg += f"\n{i}. {step}"
+                        clean_step = _strip_leading_numbering(step)
+                        hw_msg += f"\n{i}. {clean_step}"
                     dispatcher.utter_message(text=hw_msg)
 
                 # ---- Message 6: Benefits / Why Choose (if available) ----
@@ -1486,7 +1501,7 @@ class FetchProductsDetailsResponse(Action):
                         bt = b.get('title', '') if isinstance(b, dict) else str(b)
                         bd = b.get('description', '') if isinstance(b, dict) else ''
                         if bd:
-                            ben_msg += f"\n• *{bt}* — {bd[:120]}"
+                            ben_msg += f"\n• *{bt}* — {bd}"
                         else:
                             ben_msg += f"\n• {bt}"
                     dispatcher.utter_message(text=ben_msg)
