@@ -30,6 +30,7 @@
         }
         
         !(function () {
+            // Clear stale Socket.IO session so old sids never reach a restarted server.
             sessionStorage.clear();
             let e = document.createElement("script"),
                 t = document.head || document.getElementsByTagName("head")[0];
@@ -41,13 +42,21 @@
                         customData: { language: 'en' },
                         socketUrl: 'https://kb-ml.oss.net.bd/',
                         socketPath: '/socket.io/',
-                        title: "Chat with us!",  // Chat widget title
-                        subtitle: "We're here to help",  // Chat widget subtitle
-                        showCloseButton: true,  // Show close button
-                        
+                        title: "Chat with us!",
+                        subtitle: "We're here to help",
+                        showCloseButton: true,
                         params: {
                             storage: "session"
-                            
+                        },
+                        // On any socket error (e.g. server restart / session drop),
+                        // wipe the cached sid and reconnect cleanly.
+                        onSocketEvent: {
+                            'connect_error': function () {
+                                sessionStorage.clear();
+                            },
+                            'disconnect': function () {
+                                sessionStorage.clear();
+                            }
                         }
                     }, null);
                 }),
