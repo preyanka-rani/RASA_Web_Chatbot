@@ -67,11 +67,11 @@ socketio:
 Add DB credentials through `.env` (recommended):
 ```yaml
 environment:
-  - DATABASE_HOST=10.10.100.39
+  - DATABASE_HOST=
   - DATABASE_PORT=3307
-  - DATABASE_USER=chatbot-user
-  - DATABASE_PASSWORD=E4Lds0kuFZrtTbi
-  - DATABASE_NAME=chatbotdb
+  - DATABASE_USER=
+  - DATABASE_PASSWORD=
+  - DATABASE_NAME=
 
 ```
 
